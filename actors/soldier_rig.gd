@@ -153,7 +153,9 @@ func _pose(dt: float) -> void:
 	var aiming: bool = s.is_player or s.since_shot < 2.0 or s.cmd.ads or s.cmd.fire
 	_aim_w = _ex(_aim_w, 0.0 if s.sprinting else (1.0 if aiming else 0.0), 13, dt)
 	_lean = _lean.lerp(Vector2(clampf(_vel.x * .022, -.12, .12), clampf(_vel.z * .03, -.16, .1)), 1.0 - exp(-8.0 * dt))
-	_kick_v -= (_kick * 420.0 + _kick_v * 30.0) * dt; _kick = clampf(_kick + _kick_v * dt, -.05, .14)
+	var left := dt   # small steps keep the recoil spring stable for distant men drawn at a low rate
+	while left > 0.0:
+		var h := minf(left, .012); left -= h; _kick_v -= (_kick * 420.0 + _kick_v * 30.0) * h; _kick = clampf(_kick + _kick_v * h, -.05, .14)
 	_flinch = _flinch.lerp(Vector3.ZERO, 1.0 - exp(-9.0 * dt)); _throw = maxf(0, _throw - dt * 1.7); _land = maxf(0, _land - dt * 4.5); _bolt += dt; _breath += dt
 	var c := smoothstep(0, 1, s.crouch_amount); var ground := s.is_on_floor()
 	# --- feet and hips
@@ -349,6 +351,7 @@ func _ragdoll(dt: float) -> void:
 	if _rag_t > .45 and _rag_t < 2.6 and _rag.Neck.y - minf(_rag["Foot.L"].y, _rag["Foot.R"].y) > .34:
 		var sd: Vector3 = (_rag["UpperArm.R"] - _rag["UpperArm.L"]).normalized() * _slump; sd.y = 0
 		for k in ["Neck","Head","Top","Chest"]: _rag[k] += (sd * 1.5 + Vector3.DOWN) * dt * 1.6
+	if _rag_t > .7 and _rag_t < 2.6 and _rag.Hips.y - minf(_rag["Foot.L"].y, _rag["Foot.R"].y) > .26: _rag.Hips += (Vector3(_rag.Hips.x - _rag.Neck.x, 0, _rag.Hips.z - _rag.Neck.z).normalized() * .8 + Vector3.DOWN) * dt * 1.4
 	for it in 5:
 		for l in _rag_links:
 			var a: Vector3 = _rag[l[0]]; var b: Vector3 = _rag[l[1]]; var d := b - a; var n := d.length()

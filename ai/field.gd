@@ -88,10 +88,15 @@ static func _bend(p: PackedVector3Array) -> PackedVector3Array:
 			i += 1
 	return p
 static func _flat(v: Vector3) -> Vector3: v.y = 0; return v.normalized()
+static var _nq := NavigationPathQueryParameters3D.new()
+static var _nr := NavigationPathQueryResult3D.new()
 static func nav_path(world: World3D, from: Vector3, to: Vector3) -> PackedVector3Array:
 	var m := world.navigation_map
 	if NavigationServer3D.map_get_iteration_id(m) == 0: return PackedVector3Array([from, to])
-	var p := NavigationServer3D.map_get_path(m, from, to, true)
+	_nq.map = m; _nq.start_position = from; _nq.target_position = to
+	_nq.path_search_max_polygons = 0                 # the default stops after 4096 polygons, short of far goals
+	NavigationServer3D.query_path(_nq, _nr)
+	var p := _nr.path
 	return _bend(p if p.size() > 1 else PackedVector3Array([from, to]))
 static func ground(world: World3D, p: Vector3, up := 3.0, down := 12.0) -> Vector3:
 	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * up, p + Vector3.DOWN * down, Defs.L_WORLD)
