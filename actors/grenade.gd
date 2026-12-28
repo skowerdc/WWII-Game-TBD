@@ -12,7 +12,7 @@ static func throw_hand(s: Soldier, k: StringName) -> void:
 	var from := s.eye_pos() + s.aim_dir() * 0.4 + Vector3.UP * 0.1
 	var to := s.aim_point; var flat := Vector3(to.x - from.x, 0, to.z - from.z)
 	var d := clampf(flat.length(), 3.0, 34.0)
-	var v := sqrt(d * G) * 1.02
+	var v := sqrt(d * G) * lerpf(.8, .945, clampf(d / 30.0, 0, 1))
 	var g := Grenade.new(); g.kind = k; g.thrower = s
 	var dir := flat.normalized() if flat.length() > 0.1 else s.facing()
 	g.vel = (dir + Vector3.UP * (0.9 + clampf((to.y - from.y) / d, -0.3, 0.8))).normalized() * v + s.velocity * 0.3
@@ -55,7 +55,7 @@ func _physics_process(dt: float) -> void:
 	if hit:
 		global_position = hit.position + hit.normal * 0.05
 		if contact: _go(); return
-		vel = vel.bounce(hit.normal) * (0.38 if absf(hit.normal.y) > 0.6 else 0.5)
+		vel = vel.bounce(hit.normal) * (0.24 if absf(hit.normal.y) > 0.6 else 0.45)
 		if vel.length() > 1.5: Sfx.play(&"clink", global_position)
 		_spin *= 0.5
 		if vel.length() < 0.6: vel = Vector3.ZERO; _spin = Vector3.ZERO
