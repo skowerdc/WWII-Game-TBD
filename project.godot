@@ -33,3 +33,9 @@ renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_s3tc_bptc=true
 lights_and_shadows/directional_shadow/size=4096
 environment/defaults/default_clear_color=Color(0.6, 0.6, 0.53, 1)
+[debug]
+gdscript/warnings/inference_on_variant=0
+gdscript/warnings/integer_division=0
+gdscript/warnings/narrowing_conversion=0
+gdscript/warnings/unused_parameter=0
+gdscript/warnings/shadowed_variable=0

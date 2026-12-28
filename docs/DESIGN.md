@@ -15,6 +15,7 @@ WWII, western front (generic Normandy). RTS base plus third-person shooter: drop
 - Lt. Commander: in third person he defends and holds the line per the sliders, and radios yes/no questions. He never launches attacks or spends by himself beyond the player's sliders.
 - Win: capture the enemy base flag, or kill the enemy commander, who stays in his base HQ. 30 minute cap, then most points held.
 - Look: simple geometry, realistic textures, muted poster-like palette (deep teal shadows, olive, khaki, cream; blood red is the strongest colour), grim smoky light. References in docs/art. No swastikas or SS marks; use plain crosses (Balkenkreuz) or none.
+- Texture feel (added later by the owner): take inspiration from Red Alert 2: crisp, clean, strongly readable surfaces with clear light and dark edges, warm sunny grass and stone, confident team colour accents on units, vehicles and buildings. Real materials, never noisy or muddy. Inspiration only: no copied art.
 - Graphics slider: one 5-step quality value, Settings.g(&"quality").
 ## Contract
 - See core/defs.gd, core/match.gd, core/events.gd, core/settings.gd. Extend by adding; do not rename.

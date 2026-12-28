@@ -1,0 +1,382 @@
+class_name SoldierRig
+extends Node3D
+## Draws a soldier. All motion is procedural: joint positions are computed, then bones are pointed at them,
+## so hands stay on the weapon, feet do not slide and every transition blends.
+const J := {  # rest joints in Godot space, right side; left mirrors X
+	"Hips": Vector3(0,.95,0), "Spine": Vector3(0,1.08,0), "Chest": Vector3(0,1.25,0), "Neck": Vector3(0,1.5,0), "Head": Vector3(0,1.58,0), "Top": Vector3(0,1.8,0),
+	"UpperArm": Vector3(.19,1.44,0), "LowerArm": Vector3(.34,1.21,0), "Hand": Vector3(.49,.99,0), "Tip": Vector3(.55,.90,0),
+	"UpperLeg": Vector3(.1,.92,0), "LowerLeg": Vector3(.11,.5,-.01), "Foot": Vector3(.11,.09,.02), "Toe": Vector3(.11,.03,-.15)}
+const BONES := ["Hips","Spine","Chest","Neck","Head","UpperArm.L","LowerArm.L","Hand.L","UpperArm.R","LowerArm.R","Hand.R","UpperLeg.L","LowerLeg.L","Foot.L","UpperLeg.R","LowerLeg.R","Foot.R"]
+const NEXT := {"Hips":"Spine","Spine":"Chest","Chest":"Neck","Neck":"Head","Head":"Top","UpperArm":"LowerArm","LowerArm":"Hand","Hand":"Tip","UpperLeg":"LowerLeg","LowerLeg":"Foot","Foot":"Toe"}
+const CUT := {&"head":["Head"], &"arm_l":["UpperArm.L"], &"arm_r":["UpperArm.R"], &"leg_l":["LowerLeg.L"], &"leg_r":["LowerLeg.R"]}
+var soldier: Soldier
+var posed := false
+var skel: Skeleton3D
+var mesh: MeshInstance3D
+var gun: Node3D
+var gun_mag: Node3D
+var gun_bolt: Node3D
+var p := {}                      ## current joint positions, local to this node
+var cut := {}
+var _idx := {}
+var _rest := {}                  ## bone -> rest global Basis
+var _frame := {}                 ## bone -> rest frame inverse * rest basis
+var _parent := {}
+var _g_muzzle := Vector3(0,.03,-.75); var _g_left := Vector3(0,0,-.38); var _g_sight := Vector3(0,.07,.05); var _g_mag := Vector3(0,-.06,-.12)
+var _gun_x := Transform3D(Basis.IDENTITY, Vector3(.15,1.25,-.3))
+var _phase := 0.0; var _move_w := 0.0; var _aim_w := 0.0; var _sprint_w := 0.0; var _lean := Vector2.ZERO
+var _vel := Vector3.ZERO; var _kick := 0.0; var _kick_v := 0.0; var _flinch := Vector3.ZERO; var _throw := 0.0; var _bolt := 9.0; var _land := 0.0
+var _yaw := 0.0; var _step_side := 1; var _breath := randf() * 9.0; var _drawn := 0.0; var _blood := 0.0; var _mats: Array = []
+var _rag := {}; var _rag_old := {}; var _rag_t := -1.0; var _rag_links: Array = []; var _overlay: StandardMaterial3D
+
+func _ready() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	var path := "res://assets/soldiers/%s_%s.glb" % ["us" if soldier.side == 0 else "de", soldier.role]
+	var scene: Node3D = load(path).instantiate() if ResourceLoader.exists(path) else null
+	if scene:
+		add_child(scene)
+		skel = scene.find_children("*", "Skeleton3D", true, false)[0]
+		mesh = scene.find_children("*", "MeshInstance3D", true, false)[0]
+	else: _make_box_man()
+	_index()
+	_own_materials()
+	_load_gun()
+	soldier.landed.connect(func(): _land = 1.0; Sfx.play(&"step", soldier.global_position, 0.8, 5.0))
+	_yaw = soldier.body_yaw
+	_pose(0.016); _apply()
+
+func _index() -> void:
+	for b in BONES:
+		var i := skel.find_bone(b)
+		if i < 0: i = skel.find_bone(b.replace(".", "_"))
+		_idx[b] = i
+		_parent[b] = skel.get_bone_parent(i)
+		var a := _jr(b); var d := (_jr(_next(b)) - a).normalized()
+		_frame[b] = _basis(d, _rest_hint(b)).inverse() * skel.get_bone_global_rest(i).basis
+	skel.reset_bone_poses()
+func _next(b: String) -> String:
+	var side := b.right(2) if b.contains(".") else ""
+	return NEXT[b.trim_suffix(side) if side else b] + (side if side else "")
+func _jr(b: String) -> Vector3:
+	var side := b.right(2) if b.contains(".") else ""
+	var v: Vector3 = J[b.trim_suffix(side) if side else b]
+	return Vector3(-v.x, v.y, v.z) if side == ".L" else v
+func _rest_hint(b: String) -> Vector3: return Vector3.UP if b.begins_with("Foot") else Vector3.FORWARD
+static func _basis(d: Vector3, hint: Vector3) -> Basis:
+	var x := d.cross(hint)
+	if x.length_squared() < 1e-6: x = d.cross(Vector3.RIGHT if absf(d.x) < 0.9 else Vector3.UP)
+	x = x.normalized()
+	return Basis(x, d, x.cross(d))
+
+func _own_materials() -> void:
+	for i in mesh.mesh.get_surface_count():
+		var m: Material = mesh.get_active_material(i)
+		if m is StandardMaterial3D: m = m.duplicate(); mesh.set_surface_override_material(i, m); _mats.append(m)
+	mesh.custom_aabb = AABB(Vector3(-1.6,-1.2,-1.6), Vector3(3.2,3.6,3.2))
+func _load_gun() -> void:
+	var path := "res://assets/weapons/%s.glb" % soldier.weapon
+	if ResourceLoader.exists(path):
+		gun = load(path).instantiate()
+		var get_p := func(n: String, d: Vector3) -> Vector3:
+			var q := gun.find_child(n, true, false) as Node3D
+			if q == null: return d
+			var x := q.transform; var r := q.get_parent()
+			while r and r != gun: x = (r as Node3D).transform * x; r = r.get_parent()
+			return x.origin
+		_g_muzzle = get_p.call("Muzzle", _g_muzzle); _g_left = get_p.call("LeftHand", _g_left); _g_sight = get_p.call("Sight", _g_sight); _g_mag = get_p.call("Mag", _g_mag)
+		gun_mag = gun.find_child("MagMesh", true, false); gun_bolt = gun.find_child("BoltMesh", true, false)
+	else:
+		gun = Node3D.new(); var m := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = Vector3(.05,.08,.95); m.mesh = b; m.position = Vector3(0,0,-.25)
+		var mt := StandardMaterial3D.new(); mt.albedo_color = Color(.2,.12,.06); m.material_override = mt; gun.add_child(m)
+	add_child(gun)
+
+func muzzle_pos() -> Vector3: return (global_transform * _gun_x) * _g_muzzle
+func gun_xform() -> Transform3D: return global_transform * _gun_x
+func eye_local() -> Vector3: return p.get("Head", J.Head) + Vector3(0,.1,-.09)
+## [zone, a, b, radius] in world space
+func zones() -> Array:
+	var g := global_transform; var out := []
+	if not cut.has("Head"): out.append([&"head", g * (p.Head + (p.Top - p.Head) * .35), g * (p.Head + (p.Top - p.Head) * .75), .115])
+	out.append([&"torso", g * p.Hips, g * (p.Chest.lerp(p.Neck, .7)), .185])
+	for s in [".L", ".R"]:
+		var z := "l" if s == ".L" else "r"
+		out.append([StringName("arm_" + z), g * p["UpperArm" + s], g * p["LowerArm" + s], .065]); out.append([StringName("arm_" + z), g * p["LowerArm" + s], g * p["Hand" + s], .055])
+		out.append([StringName("leg_" + z), g * p["UpperLeg" + s], g * p["LowerLeg" + s], .085]); out.append([StringName("leg_" + z), g * p["LowerLeg" + s], g * p["Foot" + s], .07])
+	return out
+
+func on_fire() -> void:
+	_kick_v += 3.4 * float(soldier.wpn.kick) / 1.5
+	if soldier.wpn.has("bolt"): _bolt = 0.0
+func on_throw() -> void: _throw = 1.0
+func on_hit(_zone: StringName, dir: Vector3, amount: float) -> void:
+	_flinch += global_basis.inverse() * dir * clampf(amount / 70.0, .3, 1.3)
+
+func _process(dt: float) -> void:
+	if soldier == null: return
+	if _rag_t >= 0.0:
+		_ragdoll(dt); return
+	var cam := get_viewport().get_camera_3d()
+	var d := cam.global_position.distance_to(global_position) if cam else 0.0
+	if cam and cam.fov < 40.0 and cam.global_position.y > 30.0: d *= 0.4
+	_drawn += dt
+	var skip := 0.0 if soldier.is_player or d < 25.0 else (1.0 / 40.0 if d < 60.0 else (1.0 / 24.0 if d < 130.0 else 1.0 / 10.0))
+	if _drawn < skip: return
+	if cam and d > 6.0 and not cam.is_position_in_frustum(global_position + Vector3.UP): 
+		if d > 20.0: posed = false; _drawn = minf(_drawn, .1); return
+	_pose(minf(_drawn, .1)); _apply(); _drawn = 0.0
+	_look()
+
+func _look() -> void:
+	var want := clampf(1.0 - soldier.hp / soldier.max_hp, 0, 1) if Settings.g(&"gore") else 0.0
+	if absf(want - _blood) > .02:
+		_blood = want
+		for m in _mats: m.albedo_color = Color.WHITE.lerp(Color(.95,.62,.58), _blood * .8)
+	var ps = Match.player_soldier
+	var show: bool = is_instance_valid(ps) and ps.alive and ps.side != soldier.side and ps.power_on(&"eagle_eye") and ps.global_position.distance_to(global_position) < 140.0
+	if show and _overlay == null:
+		_overlay = StandardMaterial3D.new(); _overlay.no_depth_test = true; _overlay.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; _overlay.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; _overlay.albedo_color = Color(1,.45,.15,.38)
+	mesh.material_overlay = _overlay if show else null
+
+func _ex(cur: float, to: float, rate: float, dt: float) -> float: return lerpf(cur, to, 1.0 - exp(-rate * dt))
+
+func _pose(dt: float) -> void:
+	var s := soldier
+	posed = true
+	_yaw = lerp_angle(_yaw, s.body_yaw, 1.0 - exp(-24.0 * dt))
+	rotation = Vector3(0, _yaw, 0)
+	var inv := Basis(Vector3.UP, -_yaw)
+	var v := inv * Vector3(s.velocity.x, 0, s.velocity.z)
+	_vel = _vel.lerp(v, 1.0 - exp(-14.0 * dt))
+	var sp := _vel.length()
+	_move_w = _ex(_move_w, smoothstep(.15, 1.1, sp), 14, dt)
+	_sprint_w = _ex(_sprint_w, 1.0 if s.sprinting else 0.0, 10, dt)
+	var aiming: bool = s.is_player or s.since_shot < 2.0 or s.cmd.ads or s.cmd.fire
+	_aim_w = _ex(_aim_w, 0.0 if s.sprinting else (1.0 if aiming else 0.0), 13, dt)
+	_lean = _lean.lerp(Vector2(clampf(_vel.x * .022, -.12, .12), clampf(_vel.z * .03, -.16, .1)), 1.0 - exp(-8.0 * dt))
+	_kick_v -= (_kick * 420.0 + _kick_v * 30.0) * dt; _kick = clampf(_kick + _kick_v * dt, -.05, .14)
+	_flinch = _flinch.lerp(Vector3.ZERO, 1.0 - exp(-9.0 * dt)); _throw = maxf(0, _throw - dt * 1.7); _land = maxf(0, _land - dt * 4.5); _bolt += dt; _breath += dt
+	var c := smoothstep(0, 1, s.crouch_amount); var ground := s.is_on_floor()
+	# --- feet and hips
+	var stride := clampf(.62 + sp * .19, .6, 1.75) * lerpf(1.0, .72, c)
+	var before := fposmod(_phase, 1.0)
+	_phase += sp * dt / (stride * 1.15)
+	var after := fposmod(_phase, 1.0)
+	if ground and _move_w > .5 and ((before < .5) != (after < .5)): Sfx.play(&"step", global_position, 1.0, -6.0 if s.crouched else (3.0 if s.sprinting else 0.0))
+	var dir := _vel / sp if sp > .05 else Vector3.FORWARD
+	var run_w := smoothstep(2.4, 5.2, sp)
+	var bob := absf(sin(_phase * TAU)) * lerpf(.018, .05, run_w) * _move_w
+	var hip_y := lerpf(.93, .56, c) - .045 * run_w * _move_w + bob - _land * .14 + (.0 if ground else .03)
+	var hips := Vector3(sin(_phase * TAU) * .018 * _move_w, hip_y, lerpf(0, .05, c)) + dir * .03 * run_w
+	hips += _flinch * .03
+	for side in [-1.0, 1.0]:
+		var n := ".L" if side < 0 else ".R"
+		var stand := Vector3(.115 * side, .09, -.09 if side < 0 else .1)
+		var kneel := Vector3(.13 * side, .09 if side < 0 else .1, -.3 if side < 0 else .3)
+		var still := stand.lerp(kneel, c)
+		var u := fposmod(_phase + (.5 if side > 0 else 0.0), 1.0)
+		var duty := lerpf(.6, .42, run_w); var step := Vector3(.09 * side, .09, 0)
+		if u < duty: step += dir * lerpf(stride * .5, -stride * .5, u / duty) * .92
+		else:
+			var w := (u - duty) / (1.0 - duty); var e := smoothstep(0, 1, w)
+			step += dir * lerpf(-stride * .5, stride * .5, e) * .92; step.y += sin(w * PI) * lerpf(.1, .24, run_w) + (1.0 - w) * run_w * .16
+		var ft := still.lerp(step, _move_w)
+		if not ground: ft = Vector3(.12 * side, .2 if side < 0 else .1, -.22 if side < 0 else .16)
+		var roll := .0
+		if _move_w > .3 and ground: roll = clampf((ft.dot(dir)) * -.9, -.5, .7) * _move_w
+		elif c > .5 and side > 0: roll = .9 * c
+		var ul := hips + Vector3(.1 * side, -.03, 0)
+		var knee_hint := Vector3(.12 * side, .1, -1).normalized()
+		var kn := _ik(ul, ft, .42, .41, knee_hint)
+		p["UpperLeg" + n] = ul; p["LowerLeg" + n] = kn[0]; p["Foot" + n] = kn[1]
+		var toe := (Vector3(0, -.06, -.17)).rotated(Vector3.RIGHT, -roll)
+		p["Toe" + n] = kn[1] + toe
+	# --- torso
+	var look: Vector3 = inv * s.aim_dir()
+	var pitch := asin(clampf(look.y, -.95, .95)); var twist := clampf(atan2(-look.x, -look.z), -1.1, 1.1)
+	var fwd_lean := lerpf(.05, .1, _aim_w) + .30 * _sprint_w - _lean.y * .8 + .16 * c - pitch * .28 * _aim_w + _land * .12
+	var tb := Basis(Vector3.UP, twist * .55 - .32 * _aim_w) * Basis(Vector3.RIGHT, -fwd_lean) * Basis(Vector3.BACK, -_lean.x + sin(_phase * TAU) * .03 * _move_w)
+	tb = Basis(Vector3(_flinch.z, 0, -_flinch.x) * .25 + Vector3(0, 1e-5, 0), 1.0) * tb if false else tb
+	var breathe := sin(_breath * 1.7) * .004
+	p.Hips = hips; p.Spine = hips + tb.slerp(Basis.IDENTITY, .6) * Vector3(0,.13,0); p.Chest = p.Spine + tb.slerp(Basis.IDENTITY, .2) * Vector3(0,.17,0)
+	p.Neck = p.Chest + tb * Vector3(0,.25 + breathe,0) + _flinch * .05
+	var hb := Basis(Vector3.UP, twist * .9) * Basis(Vector3.RIGHT, pitch * .75 - .1 * _aim_w)
+	var ads := smoothstep(0, 1, s.ads_amount)
+	hb = hb * Basis(Vector3.BACK, -.16 * ads)
+	p.Head = p.Neck + tb.slerp(hb, .5) * Vector3(0,.08,0) + _flinch * .04
+	p.Top = p.Head + hb * Vector3(0,.22,0)
+	# --- weapon
+	var ab := Basis.looking_at(look, Vector3.UP) if absf(look.y) < .98 else Basis.IDENTITY
+	var eye: Vector3 = p.Head + hb * Vector3(.03,.1,-.08)
+	var sight_o := eye - ab * _g_sight
+	var hip_o: Vector3 = p.Neck + ab * Vector3(.15, -.17, -.24)
+	var aim_x := Transform3D(ab, hip_o.lerp(sight_o, ads))
+	var sway := Vector3(sin(_phase * TAU) * .012, -absf(cos(_phase * TAU)) * .012, 0) * _move_w
+	var ready := Transform3D(tb * Basis.from_euler(Vector3(-.55, .75, .1)), p.Chest + tb * Vector3(.13, -.06, -.27))
+	var run_x := Transform3D(tb * Basis.from_euler(Vector3(.55 + sin(_phase * TAU) * .12, .85, .25)), p.Chest + tb * Vector3(.12, -.04 + bob, -.27))
+	var gx := ready.interpolate_with(aim_x, _aim_w).interpolate_with(run_x, _sprint_w)
+	gx.origin += ab * (sway * (1.0 - ads * .7) + Vector3(0, 0, _kick * .8)) + _flinch * .05
+	gx.basis = gx.basis * Basis(Vector3.RIGHT, _kick * (1.2 - ads * .5))
+	var left_t := _g_left; var right_off := Vector3.ZERO
+	if gun_mag: gun_mag.visible = true
+	if s.is_reloading():
+		var t := 1.0 - s.reload_left / s.reload_total
+		var tilt := sin(clampf(t * 1.15, 0, 1) * PI)
+		gx.basis = gx.basis * Basis.from_euler(Vector3(.22, .0, .45) * tilt); gx.origin += Vector3(0, -.05, .03) * tilt
+		var belt: Vector3 = gx.affine_inverse() * (hips + Vector3(-.2, .02, -.12))
+		if t < .2: left_t = _g_left.lerp(_g_mag, smoothstep(0, .2, t))
+		elif t < .42: left_t = _g_mag.lerp(belt, smoothstep(.2, .42, t))
+		elif t < .68: left_t = belt.lerp(_g_mag, smoothstep(.42, .66, t))
+		elif t < .78: left_t = _g_mag
+		else: left_t = _g_mag.lerp(_g_left, smoothstep(.78, .95, t))
+		if gun_mag: gun_mag.visible = t < .22 or t > .66
+	if s.wpn.has("bolt") and _bolt > .12 and _bolt < .85 and not s.is_reloading():
+		var bt := (_bolt - .12) / .73; var pull := sin(bt * PI)
+		right_off = Vector3(.035, .06, -.03 + pull * .1) * smoothstep(0, .2, minf(bt, 1.0 - bt)); gx.basis = gx.basis * Basis(Vector3.BACK, -.12 * pull)
+		if gun_bolt: gun_bolt.position.z = pull * .08
+		if _bolt - dt <= .14: Sfx.play(&"bolt", global_position + Vector3.UP * 1.4)
+	_gun_x = gx if dt > .05 else Transform3D(_gun_x.basis.slerp(gx.basis.orthonormalized(), 1.0 - exp(-38.0 * dt)), _gun_x.origin.lerp(gx.origin, 1.0 - exp(-42.0 * dt)))
+	# --- arms
+	var tr: Vector3 = _gun_x * (Vector3(.0, -.02, .02) + right_off); var tl: Vector3 = _gun_x * left_t
+	if _throw > 0:
+		var q := 1.0 - _throw
+		tl = p.Neck + ab * (Vector3(-.35, .28, .25).lerp(Vector3(-.12, .2, -.55), smoothstep(.15, .5, q))).lerp(ab.inverse() * (tl - p.Neck), smoothstep(.6, 1.0, q))
+	for side in [-1.0, 1.0]:
+		var n := ".L" if side < 0 else ".R"; var t: Vector3 = tl if side < 0 else tr
+		var sh: Vector3 = p.Chest + tb * Vector3(.19 * side, .19, 0) + (ab * Vector3(0, 0, -.045) if side < 0 else Vector3.ZERO) * _aim_w
+		var hd := (_gun_x.basis * (Vector3(-.12, -.35, -1) if side > 0 else Vector3(.45, .55, -.7))).normalized()
+		var w := t - hd * .075
+		var hint := (tb * Vector3(.75 * side, -.8, .12)).normalized()
+		var el := _ik(sh, w, .274, .266, hint)
+		p["UpperArm" + n] = sh; p["LowerArm" + n] = el[0]; p["Hand" + n] = el[1]; p["Tip" + n] = el[1] + hd * .108
+	gun.transform = _gun_x
+	gun.visible = not cut.has("LowerArm.R")
+	_hints = {"t": tb * Vector3.FORWARD, "h": hb * Vector3.FORWARD}
+var _hints := {"t": Vector3.FORWARD, "h": Vector3.FORWARD}
+
+## Two-bone reach. Returns [middle joint, end joint]; the end is pulled in if out of reach.
+static func _ik(a: Vector3, t: Vector3, l1: float, l2: float, hint: Vector3) -> Array:
+	var d := t - a; var len := d.length()
+	var mx := l1 + l2 - .004
+	if len > mx: d *= mx / len; len = mx
+	len = maxf(len, absf(l1 - l2) + .02)
+	var n := d.normalized(); var x := (l1 * l1 - l2 * l2 + len * len) / (2.0 * len); var h := sqrt(maxf(0, l1 * l1 - x * x))
+	var pole := (hint - n * hint.dot(n)).normalized()
+	return [a + n * x + pole * h, a + n * len]
+
+func _apply() -> void:
+	var gl := []; gl.resize(skel.get_bone_count())
+	for b in BONES:
+		var i: int = _idx[b]
+		var a: Vector3 = p[b]; var d: Vector3 = p[_next(b)] - a
+		if d.length_squared() < 1e-7: d = Vector3.UP * .01
+		var hint: Vector3 = _hints.t
+		if b == "Head" or b == "Neck": hint = _hints.h
+		elif b.begins_with("Foot"): hint = Vector3.UP
+		elif b.begins_with("UpperArm") or b.begins_with("LowerArm") or b.begins_with("Hand"):
+			var sd: String = b.right(2); hint = (p["LowerArm" + sd] - p["UpperArm" + sd].lerp(p["Hand" + sd], .5)); hint = -hint if hint.length_squared() > 1e-5 else Vector3.FORWARD
+		elif b.contains("Leg"):
+			var sd: String = b.right(2); hint = (p["LowerLeg" + sd] - p["UpperLeg" + sd].lerp(p["Foot" + sd], .5)); hint = hint if hint.length_squared() > 4e-4 else _hints.t
+		var gt := Transform3D((_basis(d.normalized(), hint) * _frame[b]).orthonormalized(), a)
+		if cut.has(b): gt.basis = gt.basis.scaled(Vector3.ONE * .001)
+		gl[i] = gt
+		var pr: int = _parent[b]
+		var l := (gl[pr] as Transform3D).affine_inverse() * gt if pr >= 0 and gl[pr] != null else skel_inv(pr) * gt
+		skel.set_bone_pose(i, l)
+func skel_inv(pr: int) -> Transform3D: return skel.get_bone_global_rest(pr).affine_inverse() if pr >= 0 else Transform3D.IDENTITY
+
+# ---------- death, ragdoll and dismemberment
+const LINKS := [["Hips","Spine"],["Spine","Chest"],["Chest","Neck"],["Neck","Head"],["Head","Top"],["Hips","Chest"],["Spine","Neck"],["Chest","Head"],["Neck","Top"],
+	["Chest","UpperArm.L"],["Chest","UpperArm.R"],["UpperArm.L","UpperArm.R"],["Neck","UpperArm.L"],["Neck","UpperArm.R"],["Hips","UpperArm.L"],["Hips","UpperArm.R"],
+	["UpperArm.L","LowerArm.L"],["LowerArm.L","Hand.L"],["Hand.L","Tip.L"],["LowerArm.L","Tip.L"],["UpperArm.R","LowerArm.R"],["LowerArm.R","Hand.R"],["Hand.R","Tip.R"],["LowerArm.R","Tip.R"],
+	["Hips","UpperLeg.L"],["Hips","UpperLeg.R"],["UpperLeg.L","UpperLeg.R"],["Spine","UpperLeg.L"],["Spine","UpperLeg.R"],
+	["UpperLeg.L","LowerLeg.L"],["LowerLeg.L","Foot.L"],["Foot.L","Toe.L"],["LowerLeg.L","Toe.L"],["UpperLeg.R","LowerLeg.R"],["LowerLeg.R","Foot.R"],["Foot.R","Toe.R"],["LowerLeg.R","Toe.R"]]
+## Joint pairs that may not come closer than this, so bodies fall flat instead of folding up.
+const APART := [["Neck","Hips",.5],["Chest","LowerLeg.L",.66],["Chest","LowerLeg.R",.66],["UpperLeg.L","Foot.L",.62],["UpperLeg.R","Foot.R",.62],["Chest","Foot.L",.95],["Chest","Foot.R",.95],
+	["UpperArm.L","Hand.L",.38],["UpperArm.R","Hand.R",.38],["LowerLeg.L","LowerLeg.R",.2],["Foot.L","Foot.R",.24],["Hand.L","Hips",.24],["Hand.R","Hips",.24],["LowerArm.L","Spine",.26],["LowerArm.R","Spine",.26],["Top","Chest",.42]]
+const RADIUS := {"Hips":.13,"Chest":.13,"Spine":.12,"Head":.1,"Top":.08,"Neck":.08}
+func die(zone: StringName, dir: Vector3, blast: bool, amount: float) -> void:
+	if not posed: _pose(.016)
+	var g := global_transform; var v := soldier.velocity * .8
+	var fall := (Vector3(dir.x, 0, dir.z).normalized() + Vector3(randf_range(-.8,.8), 0, randf_range(-.8,.8))).normalized() * randf_range(1.5, 2.6)
+	for k in p:
+		_rag[k] = g * (p[k] as Vector3)
+		var kick := dir * (2.0 if not blast else 5.5) + (Vector3.UP * 3.8 if blast else Vector3.ZERO)
+		var near := 1.0
+		if not blast: near = {&"head": 1.0 if k in ["Head","Top","Neck"] else .15, &"torso": 1.0 if k in ["Chest","Spine","Neck"] else .35}.get(zone, .4)
+		# topple: the higher the joint, the harder it is pushed over
+		if not blast: kick += fall * clampf((_rag[k].y - g.origin.y) / 1.5, 0.0, 1.1)
+		_rag_old[k] = _rag[k] - (v + kick * near * (randf_range(.9, 1.1))) / 60.0
+	for l in LINKS: _rag_links.append([l[0], l[1], (_rag[l[0]] as Vector3).distance_to(_rag[l[1]])])
+	if Settings.g(&"gore"):
+		if blast:
+			for z in CUT: if randf() < clampf(amount / 260.0, .08, .55): sever(z, dir)
+		elif zone == &"head": if amount >= 100.0 and randf() < (.75 if amount >= 200.0 else .3): sever(&"head", dir)
+		elif zone != &"torso" and amount >= 25.0 and randf() < .5: sever(zone, dir)
+	Fx.drop_gun(gun, gun.global_transform, soldier.velocity + dir)
+	gun = null
+	top_level = true; global_transform = Transform3D(Basis.IDENTITY, _rag.Chest); _rag_t = 0.0; _ragdoll(.001)
+	Fx.pool_of_blood.call_deferred(self)
+
+func sever(z: StringName, dir: Vector3) -> void:
+	var b: String = CUT[z][0]
+	if cut.has(b): return
+	var chain := [b]; var at: Vector3 = global_transform * (p[b] as Vector3)
+	while NEXT.has(b.get_basename() if b.contains(".") else b):
+		b = _next(b)
+		if BONES.has(b): chain.append(b)
+		else: break
+	for c in chain: cut[c] = true
+	Fx.gib(soldier.side, z, at, dir * 3.0 + Vector3.UP * randf_range(1.5, 3.5) + soldier.velocity)
+	Fx.spurt(self, chain[0], 2.6)
+
+func world_joint(b: String) -> Vector3: return _rag[b] if _rag_t >= 0.0 else global_transform * (p[b] as Vector3)
+
+func _ragdoll(dt: float) -> void:
+	if _rag_t > 4.5: set_process(false); return
+	_rag_t += dt; dt = minf(dt, .033)
+	var ds := Ballistics.space() if Engine.get_process_frames() % 2 == 0 or _rag_t < 1.0 else null
+	for k in _rag:
+		var a: Vector3 = _rag[k]; var vel: Vector3 = (a - _rag_old[k]) * (1.0 - 1.1 * dt); _rag_old[k] = a
+		var b: Vector3 = a + vel + Vector3.DOWN * 9.8 * dt * dt
+		if ds:
+			var r: float = RADIUS.get(k, .05)
+			var mv := b - a
+			var q := PhysicsRayQueryParameters3D.create(a + Vector3.UP * .25, b + Vector3.DOWN * r, Defs.L_WORLD)
+			var h := ds.intersect_ray(q)
+			if h: b = h.position + h.normal * r; _rag_old[k] = b - (mv - h.normal * mv.dot(h.normal)) * .45
+		_rag[k] = b
+	for it in 5:
+		for l in _rag_links:
+			var a: Vector3 = _rag[l[0]]; var b: Vector3 = _rag[l[1]]; var d := b - a; var n := d.length()
+			if n > 1e-4: d *= (n - l[2]) / n * .5; _rag[l[0]] = a + d; _rag[l[1]] = b - d
+		for l in APART:
+			var a: Vector3 = _rag[l[0]]; var b: Vector3 = _rag[l[1]]; var d := b - a; var n := d.length()
+			if n < l[2] and n > 1e-4: d *= (n - l[2]) / n * .5; _rag[l[0]] = a + d; _rag[l[1]] = b - d
+	var o: Vector3 = _rag.Chest
+	global_position = o
+	for k in p: p[k] = _rag[k] - o
+	var f: Vector3 = (p["UpperArm.R"] - p["UpperArm.L"]).cross(p.Neck - p.Hips); f = -f.normalized() if f.length() > .001 else Vector3.FORWARD
+	_hints.t = f; _hints.h = f
+	_apply()
+
+func _make_box_man() -> void:
+	skel = Skeleton3D.new(); add_child(skel)
+	for b in BONES:
+		var i := skel.add_bone(b); var par := ""
+		if b != "Hips": par = {"Spine":"Hips","Chest":"Spine","Neck":"Chest","Head":"Neck"}.get(b, "")
+		if par == "": 
+			var s: String = b.right(2); var n: String = b.get_basename() if b.contains(".") else b
+			par = {"UpperArm":"Chest","LowerArm":"UpperArm"+s,"Hand":"LowerArm"+s,"UpperLeg":"Hips","LowerLeg":"UpperLeg"+s,"Foot":"LowerLeg"+s}.get(n, "")
+		var gp := Vector3.ZERO
+		if par: skel.set_bone_parent(i, skel.find_bone(par)); gp = _jr(par)
+		skel.set_bone_rest(i, Transform3D(Basis.IDENTITY, _jr(b) - gp))
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for b in BONES:
+		var a := _jr(b); var c := _jr(_next(b)); var w := .16 if b in ["Hips","Spine","Chest"] else (.1 if b == "Head" else .055)
+		var bx := BoxMesh.new(); bx.size = Vector3(w * 2, a.distance_to(c) + .02, w * 1.4)
+		var arr := bx.get_mesh_arrays(); var x := Transform3D(_basis((c - a).normalized(), _rest_hint(b)), (a + c) * .5)
+		var i := skel.find_bone(b)
+		for k in arr[Mesh.ARRAY_INDEX]:
+			st.set_bones(PackedInt32Array([i,0,0,0])); st.set_weights(PackedFloat32Array([1,0,0,0])); st.set_normal(x.basis * arr[Mesh.ARRAY_NORMAL][k]); st.add_vertex(x * arr[Mesh.ARRAY_VERTEX][k])
+	mesh = MeshInstance3D.new(); mesh.mesh = st.commit(); var m := StandardMaterial3D.new(); m.albedo_color = Color(.33,.34,.2) if soldier.side == 0 else Color(.35,.4,.42); mesh.mesh.surface_set_material(0, m)
+	skel.add_child(mesh); mesh.skeleton = NodePath(".."); mesh.skin = skel.create_skin_from_rest_transforms()
