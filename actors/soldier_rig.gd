@@ -208,7 +208,7 @@ func _pose(dt: float) -> void:
 	var ab := Basis.looking_at(look, Vector3.UP) if absf(look.y) < .98 else Basis.IDENTITY
 	var eye: Vector3 = p.Head + hb * Vector3(.03,.1,-.08)
 	var sight_o := eye - ab * _g_sight
-	var hip_o: Vector3 = p.Neck + ab * Vector3(.15, -.17, -.24)
+	var hip_o: Vector3 = p.Neck + ab * Vector3(.2, -.135, -.26)
 	var aim_x := Transform3D(ab, hip_o.lerp(sight_o, ads))
 	var sway := Vector3(sin(_phase * TAU) * .012, -absf(cos(_phase * TAU)) * .012, 0) * _move_w
 	var ready := Transform3D(tb * Basis.from_euler(Vector3(-.55, .75, .1)), p.Chest + tb * Vector3(.13, -.06, -.27))

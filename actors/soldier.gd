@@ -180,6 +180,11 @@ func _move(dt: float) -> void:
 	var goal := wish * top
 	flat = flat.move_toward(goal, (ACCEL if moving else DECEL) * dt if on else AIR_ACCEL * dt)
 	velocity.x = flat.x; velocity.z = flat.z
+	if not is_player:   # step aside for the player instead of walking through him
+		var ps = Match.player_soldier
+		if is_instance_valid(ps) and ps != self:
+			var gap: Vector3 = global_position - ps.global_position; gap.y = 0
+			if gap.length_squared() < .8: moving = true; var push := (gap.normalized() if gap.length() > .01 else Vector3.RIGHT) * 2.6; velocity.x += push.x; velocity.z += push.z
 	if vault_left > 0.0:
 		vault_left -= dt
 		velocity.y = 3.7

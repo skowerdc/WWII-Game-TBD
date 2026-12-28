@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" load_steps=5 format=3]
+[ext_resource type="Shader" path="res://world/grass.gdshader" id="s"]
+[ext_resource type="Texture2D" path="res://assets/textures/blade_grass.png" id="t0"]
+[ext_resource type="Texture2D" path="res://assets/textures/splat1.png" id="t1"]
+[ext_resource type="Texture2D" path="res://assets/textures/noise.png" id="t2"]
+[resource]
+shader = ExtResource("s")
+shader_parameter/blades = ExtResource("t0")
+shader_parameter/splat = ExtResource("t1")
+shader_parameter/noise = ExtResource("t2")

@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" load_steps=5 format=3]
+[ext_resource type="Shader" path="res://world/grass.gdshader" id="s"]
+[ext_resource type="Texture2D" path="res://assets/textures/blade_wheat.png" id="t0"]
+[ext_resource type="Texture2D" path="res://assets/textures/splat1.png" id="t1"]
+[ext_resource type="Texture2D" path="res://assets/textures/noise.png" id="t2"]
+[resource]
+shader = ExtResource("s")
+shader_parameter/blades = ExtResource("t0")
+shader_parameter/splat = ExtResource("t1")
+shader_parameter/noise = ExtResource("t2")
+shader_parameter/channel = 1
+shader_parameter/size = Vector2(0.95, 0.98)
+shader_parameter/tint = Color(0.90, 0.82, 0.70, 1)

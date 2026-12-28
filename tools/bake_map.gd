@@ -45,6 +45,7 @@ func _nav() -> void:
 	nm.region_min_size = 10; nm.edge_max_error = 1.8; nm.edge_max_length = 0.0; nm.region_merge_size = 60; nm.sample_partition_type = NavigationMesh.SAMPLE_PARTITION_WATERSHED
 	nm.filter_low_hanging_obstacles = true; nm.filter_ledge_spans = false; nm.filter_walkable_low_height_spans = true
 	NavigationServer3D.bake_from_source_geometry_data(nm, geo)
+	_clean(nm)
 	print("nav polys ", nm.get_polygon_count(), " in ", Time.get_ticks_msec() - t0, " ms; save ", ResourceSaver.save(nm, GameMap.NAV, ResourceSaver.FLAG_COMPRESS)); map.free()
 
 func _faces(s: Shape3D) -> PackedVector3Array:
@@ -68,3 +69,32 @@ func _hull(pts: PackedVector3Array) -> PackedVector3Array:
 		if not hull: continue
 		out.append_array([pts[i], pts[k], pts[j]] if (pts[j] - pts[i]).cross(pts[k] - pts[i]).dot(n) > 0 else [pts[i], pts[j], pts[k]])
 	return out
+
+## Drops the tiny polygons that make more than two edges share one map cell (the server would warn on every load).
+func _clean(nm: NavigationMesh) -> void:
+	var v := nm.get_vertices(); var polys: Array = []; var dropped := 0
+	for i in nm.get_polygon_count(): polys.append(nm.get_polygon(i))
+	for turn in 8:
+		var use := {}; var bad := {}
+		for i in polys.size():
+			var p: PackedInt32Array = polys[i]
+			for k in p.size():
+				var a := Vector3i((v[p[k]] / 0.25).floor()); var b := Vector3i((v[p[(k + 1) % p.size()]] / 0.25).floor())
+				var key := [a, b] if a < b else [b, a]
+				if not use.has(key): use[key] = []
+				use[key].append(i)
+		for key: Array in use:
+			if use[key].size() < 3: continue
+			var best := -1; var area := INF
+			for i: int in use[key]:
+				var p: PackedInt32Array = polys[i]; var s := 0.0
+				for k in range(1, p.size() - 1): s += (v[p[k]] - v[p[0]]).cross(v[p[k + 1]] - v[p[0]]).length()
+				if s < area: area = s; best = i
+			bad[best] = true
+		if bad.is_empty(): break
+		dropped += bad.size(); var keep: Array = []
+		for i in polys.size(): if not bad.has(i): keep.append(polys[i])
+		polys = keep
+	nm.clear_polygons()
+	for p: PackedInt32Array in polys: nm.add_polygon(p)
+	print("cleaned ", dropped)
