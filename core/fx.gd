@@ -99,6 +99,11 @@ func shot(s: Soldier, muzzle: Vector3, end: Vector3) -> void:
 	var t: Dictionary = _tracers.pop_front(); _tracers.append(t); t.a = muzzle; t.b = end; t.t = 0.0; t.l = muzzle.distance_to(end)
 	var f: Dictionary = _flashes.pop_front(); _flashes.append(f); f.t = 0.0; f.n.visible = true; f.n.global_position = muzzle; f.m.scale = Vector3.ONE * randf_range(.7, 1.2) * (1.0 if not s.is_player else .7) * (2.0 if cam and cam.fov < 40 and d > 40 else 1.0); f.l.visible = Settings.g(&"quality") >= 2; f.l.light_energy = 2.2; f.l.omni_range = 6.0; f.len = .05
 	if d < 45.0: burst(&"puff", muzzle, (end - muzzle).normalized(), .7)
+## For guns that are not carried by a Soldier (nests, the commander's pistol).
+func tracer(from: Vector3, to: Vector3) -> void:
+	if off: return
+	var t: Dictionary = _tracers.pop_front(); _tracers.append(t); t.a = from; t.b = to; t.t = 0.0; t.l = from.distance_to(to)
+	var f: Dictionary = _flashes.pop_front(); _flashes.append(f); f.t = 0.0; f.n.visible = true; f.n.global_position = from; f.m.scale = Vector3.ONE; f.l.visible = false; f.len = .05
 func impact(pos: Vector3, normal: Vector3, col) -> void:
 	if off: return
 	var n := str(col.name).to_lower() if col else ""

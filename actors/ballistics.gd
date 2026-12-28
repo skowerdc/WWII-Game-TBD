@@ -7,7 +7,7 @@ static func space() -> PhysicsDirectSpaceState3D:
 static func ray(a: Vector3, b: Vector3, mask: int, skip: Array[RID] = []) -> Dictionary:
 	var q := PhysicsRayQueryParameters3D.create(a, b, mask, skip)
 	return space().intersect_ray(q)
-static func now() -> float: return Time.get_ticks_msec() * 0.001 if Engine.time_scale == 1.0 else Engine.get_physics_frames() / 60.0
+static func now() -> float: return Engine.get_physics_frames() / float(Engine.physics_ticks_per_second)
 static func add_smoke(p: Vector3, r: float, secs: float) -> void: smokes.append({"pos": p, "r": r, "until": now() + secs})
 static func in_smoke(a: Vector3, b: Vector3) -> bool:
 	if smokes.is_empty(): return false

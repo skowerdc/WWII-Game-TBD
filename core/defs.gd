@@ -53,6 +53,9 @@ const POINTS := [
 const CAPTURE_RADIUS := 14.0
 const START_SUPPLY := 300.0
 const BASE_INCOME := 40.0   ## per minute
+const UNDERDOG := 10.0      ## extra supply per minute for every point the enemy holds more, so an early lead does not decide the match
+static func base_income(side: int) -> float:
+	return BASE_INCOME + UNDERDOG * maxf(0.0, Match.points_held(1 - side) - Match.points_held(side))
 const PRODUCE_TIME := 30.0
 ## Damage: head / body / limb against 100 hp. M1 Garand is the yardstick: 1 / 2 / 3 shots.
 const WEAPONS := {

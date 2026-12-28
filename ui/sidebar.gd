@@ -82,7 +82,7 @@ func _process(dt: float) -> void:
 func _draw() -> void: UiKit.metal(self, Rect2(Vector2.ZERO, size), false, true, false)
 
 static func income(side: int) -> float:
-	var n := Defs.BASE_INCOME
+	var n := Defs.base_income(Match.player_side)
 	for i in Defs.POINTS.size(): if Minimap.point_owner(i) == side: n += Defs.POINTS[i].income
 	return n
 

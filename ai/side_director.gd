@@ -36,7 +36,7 @@ func _on_point(_id: int, _s: int) -> void: _tick = minf(_tick, 0.05)
 func _physics_process(dt: float) -> void:
 	if not Match.running or st == null: return
 	if not _started: _started = true; _start_squad()
-	_income(Defs.BASE_INCOME / 60.0 * dt)
+	_income(Defs.base_income(side) / 60.0 * dt)
 	_production(dt)
 	_tick -= dt; _slow -= dt
 	if _tick <= 0.0: _tick = 1.0; _collect(); _scan_threats(); _plan()
