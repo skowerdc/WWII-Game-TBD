@@ -50,7 +50,7 @@ func start(side: int, difficulty: int) -> void:
 		var d := SideDirector.new(); world.add_child(d); d.setup(s)
 		if Match.sides[s].is_ai or "--auto" in OS.get_cmdline_user_args(): EnemyCommander.attach(d)
 	Match.running = true; Events.match_started.emit(); Sfx.ambience(true)
-	_to_command(true); command.focus_on(Defs.BASE_POS[side] * .82, true)
+	_to_command(true); command.focus_on(Defs.BASE_POS[side] * .97, true)
 	_say("")
 func stop_match() -> void:
 	Match.running = false; Sfx.ambience(false); Fx.clear(); get_tree().paused = false

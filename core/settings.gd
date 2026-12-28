@@ -33,7 +33,12 @@ func _init() -> void:
 		for a in binds: binds[a] = c.get_value("binds", a, binds[a])
 	for a in binds: _apply_bind(a)
 	for a in PAD: if not binds.has(a): _add_pad(a)
-func _ready() -> void: apply_display()
+func _ready() -> void:
+	if not FileAccess.file_exists(PATH):   # first start: guess a sensible quality from the graphics card
+		var gpu := RenderingServer.get_video_adapter_name().to_lower()
+		if gpu.contains("rtx") or gpu.contains("radeon rx"): v[&"quality"] = 4
+		elif gpu.contains("vangogh") or gpu.contains("custom gpu") or gpu.contains("intel") or gpu.contains("llvmpipe"): v[&"quality"] = 1
+	apply_display()
 func g(k: StringName): return v[k]
 func put(k: StringName, val) -> void:
 	v[k] = val; save()
