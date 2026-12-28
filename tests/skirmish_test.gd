@@ -1,15 +1,18 @@
 extends Node3D
 ## Weapons and brains only: equal squads of 8 meet on a mirrored field, no map, no economy. Shows whether one side is stronger.
-##   godot --headless --fixed-fps 30 res://tests/skirmish_test.tscn -- rounds=60
-var rounds := 60
+##   godot --headless --fixed-fps 30 res://tests/skirmish_test.tscn -- rounds=20 seed=1
+var rounds := 20
+var first_seed := 9
 var n := 0
 var t := 0.0
 var wins := [0, 0, 0]
 var kills := [0, 0]
 var boxes: Node3D
 func _ready() -> void:
-	for a in OS.get_cmdline_user_args(): if a.begins_with("rounds="): rounds = int(a.split("=")[1])
-	Engine.physics_ticks_per_second = 30; seed(9); AiField.reset(); Match.reset(0); Match.world = self
+	for a in OS.get_cmdline_user_args(): 
+		if a.begins_with("rounds="): rounds = int(a.split("=")[1])
+		elif a.begins_with("seed="): first_seed = int(a.split("=")[1])
+	Engine.physics_ticks_per_second = 30; seed(first_seed); AiField.reset(); Match.reset(0); Match.world = self
 	_box(self, Vector3(400, 2, 400), Vector3(0, -1, 0))
 	_round()
 func _box(p: Node, size: Vector3, at: Vector3) -> void:

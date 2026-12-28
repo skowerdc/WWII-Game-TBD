@@ -3,7 +3,7 @@ class_name EnemyCommander extends Node
 const KINDS := {
 	&"aggressor": {"stance": 0.68, "rush": 0.30, "focus": 0.55, "troops": 0.72, "defense": 0.08, "tech": 0.20,
 		"mix": {&"rifleman": 0.9, &"lmg": 0.35, &"grenadier": 0.45, &"medic": 0.3, &"sniper": 0.05}, "ups": [&"rifles", &"drill", &"vests", &"trucks", &"optics", &"fortify"]},
-	&"defender": {"stance": 0.42, "rush": 0.48, "focus": 0.25, "troops": 0.55, "defense": 0.2, "tech": 0.25,
+	&"defender": {"stance": 0.50, "rush": 0.42, "focus": 0.25, "troops": 0.62, "defense": 0.18, "tech": 0.2,
 		"mix": {&"rifleman": 0.7, &"lmg": 0.6, &"grenadier": 0.3, &"medic": 0.35, &"sniper": 0.3}, "ups": [&"trucks", &"vests", &"optics", &"rifles", &"drill", &"fortify"]},
 	&"opportunist": {"stance": 0.55, "rush": 0.38, "focus": 0.45, "troops": 0.62, "defense": 0.12, "tech": 0.26,
 		"mix": {&"rifleman": 0.8, &"lmg": 0.4, &"grenadier": 0.4, &"medic": 0.35, &"sniper": 0.15}, "ups": [&"trucks", &"rifles", &"vests", &"drill", &"optics", &"fortify"]},
@@ -35,8 +35,10 @@ func _decide() -> void:
 	var mine := Match.living(side).size(); var held := Match.points_held(side); var theirs := Match.points_held(foe)
 	# how hard to push: temper, clock, and how the fight looks
 	var s: float = k.stance + k.rush * t + (held - theirs) * 0.05 + clampf((mine - Match.living(foe).size()) * 0.015, -0.12, 0.15)
-	if mine < 5: s -= 0.2
+	if mine < 5: s -= 0.08
+	if t < 0.13: s = maxf(s, 0.62)                    # everybody races for the flags first
 	if t > 0.75 and held < theirs: s = maxf(s, 0.85)
+	if t < 0.33 and held >= 4: s = 0.44               # dig in on the won ground; no HQ rush in the first ten minutes
 	_do(&"set_stance", {"value": clampf(s, 0.12, 1.0)})
 	_lanes(k)
 	# priorities

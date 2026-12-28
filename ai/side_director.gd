@@ -162,7 +162,8 @@ func _plan_lane(l: int, crew: Array, held: int) -> void:
 		if p.owner_side == side: 
 			if obj_id == -2: rally = p.global_position; rally_id = p.id
 		elif obj_id == -2: obj = p.global_position; obj_id = p.id
-	if obj_id == -2 and (st.stance >= 0.8 or (st.stance >= 0.45 and held >= 3)): obj = enemy_base_pos(); obj_id = -1
+	# storming the HQ: the bolder the stance, the less ground has to be held first
+	if obj_id == -2 and held >= (2 if st.stance >= 0.95 else (3 if st.stance >= 0.8 else (4 if st.stance >= 0.45 else 9))): obj = enemy_base_pos(); obj_id = -1
 	if st.stance < 0.2 and obj_id >= 0 and obj_id != lane_points(l)[0].id: obj = Vector3.INF; obj_id = -2
 	if info.get("obj_id", -9) != obj_id:             # the front moved: everyone regroups at the new rally
 		for s in crew: if men[s].state == &"push": men[s].state = &"gather"; men[s].since = now

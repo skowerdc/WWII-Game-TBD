@@ -196,11 +196,11 @@ func _show_grass() -> void:
 	for g: Array in _grass: g[0].visible = on
 
 const GRASS_N := [0, 380, 850, 1500, 2300]          ## tufts per 16 m tile
-const GRASS_R := [0.0, 30.0, 42.0, 62.0, 90.0]
+const GRASS_R := [0.0, 30.0, 42.0, 62.0, 80.0]
 const WHEAT_N := [0, 260, 520, 900, 1300]
-const TREE_NEAR := [16.0, 28.0, 45.0, 70.0, 110.0]  ## detailed trees up to here, simple ones beyond
-const TREE_FAR := [190.0, 240.0, 320.0, 420.0, 600.0]
-const SMALL_R := [75.0, 110.0, 150.0, 200.0, 280.0]
+const TREE_NEAR := [16.0, 28.0, 45.0, 65.0, 80.0]  ## detailed trees up to here, simple ones beyond
+const TREE_FAR := [190.0, 240.0, 320.0, 400.0, 460.0]
+const SMALL_R := [75.0, 110.0, 150.0, 170.0, 200.0]
 func _apply_quality() -> void:
 	var q: int = clampi(Settings.g(&"quality"), 0, 4)
 	for g: Array in _grass:

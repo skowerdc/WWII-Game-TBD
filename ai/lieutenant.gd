@@ -24,15 +24,17 @@ func answer(id: int, yes: bool) -> void:
 
 func _say(key: String, text: String) -> bool:
 	if not _free(key): return false
-	Events.radio.emit(text); return true
+	Events.radio.emit(_cap(text)); return true
 func _ask(key: String, text: String, yes: String, no: String, f: Callable) -> bool:
 	if not open.is_empty() or not _free(key): return false
 	_id += 1; open = {"id": _id, "left": ANSWER, "yes": f}
-	Events.radio_question.emit(_id, text, yes, no); return true
+	Events.radio_question.emit(_id, _cap(text), yes, no); return true
 func _free(key: String) -> bool:
 	var t := AiField.now()
 	if t - _last < GAP or t - float(_said.get(key, -999.0)) < REPEAT: return false
 	_last = t; _said[key] = t; return true
+func _the(id: int) -> String: return Defs.POINTS[id].name if id == 0 else "the " + String(Defs.POINTS[id].name).to_lower()
+func _cap(t: String) -> String: return t.left(1).to_upper() + t.substr(1)
 func _pick(a: Array) -> String: return a[randi() % a.size()]
 
 func step(dt: float) -> void:
@@ -65,8 +67,8 @@ func _report() -> void:
 		var l: int = Defs.POINTS[id].lane; var ours := AiField.count_near(d.side, Defs.POINTS[id].pos, 40.0)
 		if ours >= t[id]: continue
 		var from := _spare_lane(l)
-		if from >= 0 and _ask("press%d" % id, _pick(["%s is getting hit hard. Shift two men over from the %s?", "They're leaning on %s. Take two from the %s?"]) % [Defs.POINTS[id].name, Defs.LANE_NAME[from]], "Shift them", "Stay put", _shift.bind(from, l)): return
-		if _say("weak%d" % id, _pick(["%s won't hold long like this.", "We're outnumbered at %s."]) % Defs.POINTS[id].name): return
+		if from >= 0 and _ask("press%d" % id, _pick(["%s is getting hit hard. Shift two men over from the %s?", "They're leaning on %s. Take two from the %s?"]) % [_the(id), Defs.LANE_NAME[from]], "Shift them", "Stay put", _shift.bind(from, l)): return
+		if _say("weak%d" % id, _pick(["%s won't hold long like this.", "We're outnumbered at %s."]) % _the(id)): return
 	_trucks = _trucks.filter(func(x): return now - x[0] < 40.0)
 	if not _trucks.is_empty():
 		var p: Vector3 = _trucks[-1][1]
@@ -83,7 +85,7 @@ func _report() -> void:
 	for l in 3:
 		var i: Dictionary = d.lane_info[l]
 		if i.get("waiting", 0) >= 4 and i.get("push_n", 0) == 0 and i.get("obj_id", -2) >= 0 and st.stance < 0.6:
-			if _ask("wait%d" % l, _pick(["I've got %d men waiting on the %s road. Move on %s?", "%d men sitting idle, %s side. Send them to %s?"]) % [i.waiting, Defs.LANE_NAME[l], Defs.POINTS[i.obj_id].name], "Send them", "Hold", func(): d.lane_info[l].force = true): return
+			if _ask("wait%d" % l, _pick(["I've got %d men waiting on the %s road. Move on %s?", "%d men sitting idle, %s side. Send them to %s?"]) % [i.waiting, Defs.LANE_NAME[l], _the(i.obj_id)], "Send them", "Hold", func(): d.lane_info[l].force = true): return
 
 func _spare_lane(l: int) -> int:
 	var best := -1; var most := 2
@@ -103,5 +105,5 @@ func _all_home() -> void:
 	d.tasks.append({"pos": d.own_base_pos(), "until": AiField.now() + 60.0, "men": d.men.keys()})
 func _place(p: Vector3) -> String:
 	var best := "HQ"; var bd := p.distance_to(d.own_base_pos())
-	for q in Defs.POINTS: if p.distance_to(q.pos) < bd: bd = p.distance_to(q.pos); best = q.name
+	for q in Defs.POINTS: if p.distance_to(q.pos) < bd: bd = p.distance_to(q.pos); best = _the(q.id)
 	return best

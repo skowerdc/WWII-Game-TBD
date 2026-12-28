@@ -1,7 +1,7 @@
 class_name Atmosphere extends Node3D
 ## Sun, sky, fog, colour grade and smoke columns. Follows Settings quality 0..4 live.
 ## Shadows stretch by themselves when the camera is high up (command view).
-const SHADOW_DIST := [34.0, 50.0, 75.0, 110.0, 160.0]
+const SHADOW_DIST := [34.0, 50.0, 75.0, 100.0, 120.0]
 const SHADOW_SIZE := [1024, 2048, 2048, 4096, 4096]
 const SCALE := [0.75, 0.85, 1.0, 1.0, 1.0]
 const MSAA := [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X, Viewport.MSAA_4X]

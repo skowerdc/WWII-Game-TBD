@@ -160,7 +160,7 @@ func explosion(pos: Vector3, radius: float) -> void:
 	if off: return
 	Sfx.play(&"explosion", pos); var k := radius / 6.0
 	burst(&"fire", pos + Vector3.UP * .4, Vector3.UP, k); burst(&"boom_smoke", pos + Vector3.UP * .6, Vector3.UP, k); burst(&"boom_dirt", pos, Vector3.UP, k); burst(&"dust", pos, Vector3.UP, 3.0 * k)
-	var f: Dictionary = _flashes.pop_front(); _flashes.append(f); f.t = 0.0; f.len = .16; f.n.visible = true; f.n.global_position = pos + Vector3.UP; f.m.scale = Vector3.ONE * 7.0 * k; f.l.visible = true; f.l.light_energy = 9.0; f.l.omni_range = 18.0
+	var f: Dictionary = _flashes.pop_front(); _flashes.append(f); f.t = 0.0; f.len = .16; f.n.visible = true; f.n.global_position = pos + Vector3.UP; f.m.scale = Vector3.ONE * 3.4 * k; f.l.visible = true; f.l.light_energy = 9.0; f.l.omni_range = 18.0
 	var pc = Match.world.get_node_or_null(^"../PlayerControl") if Match.world else null
 	if pc and is_instance_valid(Match.player_soldier): pc.shake(clampf(1.3 - Match.player_soldier.global_position.distance_to(pos) / 28.0, 0, 1))
 func smoke_cloud(pos: Vector3, radius: float, secs: float) -> void:
