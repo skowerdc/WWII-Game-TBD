@@ -223,15 +223,15 @@ func _pose(dt: float) -> void:
 	var ab := Basis.looking_at(look, Vector3.UP) if absf(look.y) < .98 else Basis.IDENTITY
 	# Shouldered: the butt sits in the shoulder pocket, the head comes forward and down to the sights,
 	# and the stock passes beside the jaw, never through it.
-	p.Head += ab * Vector3(.018, -.03, -.075) * cheek; p.Top = p.Head + hb * Vector3(0,.22,0)
+	p.Head += ab * Vector3(.036, -.035, -.085) * cheek; p.Top = p.Head + hb * Vector3(0,.22,0)
 	var eye: Vector3 = p.Head + hb * Vector3(.032, .1, -.085)
 	var hip_o: Vector3; var sight_o: Vector3
 	if _pistol:
 		sight_o = eye - ab * _g_sight; hip_o = p.Neck + ab * Vector3(.13, -.16, -.4)
 	else:
 		var local: Vector3 = ab.inverse() * (eye - p.Neck)
-		sight_o = p.Neck + ab * Vector3(.078, local.y - _g_sight.y, -.075 - _g_butt)
-		hip_o = p.Neck + ab * Vector3(.15, -.17, -.09 - _g_butt)
+		sight_o = p.Neck + ab * Vector3(.118, local.y - _g_sight.y, -.105 - _g_butt)
+		hip_o = p.Neck + ab * Vector3(.165, -.19, -.11 - _g_butt)
 	var aim_x := Transform3D(ab, hip_o.lerp(sight_o, ads))
 	var sway := Vector3(sin(_phase * TAU) * .012, -absf(cos(_phase * TAU)) * .012, 0) * _move_w
 	var ready := Transform3D(tb * Basis.from_euler(Vector3(-.55, .75, .1)), p.Chest + tb * Vector3(.13, -.06, -.27))
@@ -244,9 +244,9 @@ func _pose(dt: float) -> void:
 	_draw = maxf(0.0, _draw - dt / (.3 if _pistol else .45))
 	if _draw > 0.0:   # weapon comes up from the holster or off the shoulder
 		var dq := smoothstep(0.0, 1.0, _draw); gx.origin += Vector3(.1, -.42, .12) * dq; gx.basis = gx.basis * Basis(Vector3.RIGHT, -1.1 * dq)
-	if _slung:   # flat against the pack, muzzle over the right shoulder
-		var up := Vector3(.42, .9, 0).normalized(); var zz := -up; var yy := Vector3.BACK
-		_slung.transform = Transform3D(tb * Basis(yy.cross(zz), yy, zz), p.Chest + tb * (Vector3(-.04, -.12, .3) - up * .1))
+	if _slung:   # flat against the pack, muzzle over the left shoulder, away from the aiming view
+		var up := Vector3(-.42, .9, 0).normalized(); var zz := -up; var yy := Vector3.BACK
+		_slung.transform = Transform3D(tb * Basis(yy.cross(zz), yy, zz), p.Chest + tb * (Vector3(.05, -.16, .3) - up * .1))
 	var left_t := _g_left; var right_off := Vector3.ZERO
 	if gun_mag: gun_mag.visible = true
 	if s.is_reloading():
@@ -273,7 +273,7 @@ func _pose(dt: float) -> void:
 		tl = p.Neck + ab * (Vector3(-.35, .28, .25).lerp(Vector3(-.12, .2, -.55), smoothstep(.15, .5, q))).lerp(ab.inverse() * (tl - p.Neck), smoothstep(.6, 1.0, q))
 	for side in [-1.0, 1.0]:
 		var n := ".L" if side < 0 else ".R"; var t: Vector3 = tl if side < 0 else tr
-		var sh: Vector3 = p.Chest + tb * Vector3(.19 * side, .19, 0) + ab * (Vector3(.02, 0, -.055) if side < 0 else Vector3(-.01, .035 * cheek, -.05)) * _aim_w
+		var sh: Vector3 = p.Chest + tb * Vector3(.19 * side, .19, 0) + ab * (Vector3(.02, 0, -.055) if side < 0 else Vector3(-.005, .06 * cheek, -.055)) * _aim_w
 		if side < 0 and not s.is_reloading() and _throw <= 0.0:   # short arms, long rifle: slide the hand back along the stock until it reaches
 			var over := (t - sh).length() - .6
 			if over > 0.0: t += _gun_x.basis.z * minf(over * 1.15, .14)
