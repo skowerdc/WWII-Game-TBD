@@ -43,9 +43,11 @@ func build() -> void:
 		if is_inside_tree(): NavigationServer3D.map_set_use_async_iterations(get_world_3d().navigation_map, false)
 	atmosphere = Atmosphere.new(); atmosphere.name = "Atmosphere"; add_child(atmosphere)
 	atmosphere.high_changed.connect(func(h: bool) -> void: _high = h; _show_grass())
-	for id: StringName in [&"truck_wreck", &"ruin_a", &"ruin_b"]:    # a few smoke columns as accents
+	for id: StringName in [&"truck_wreck", &"ruin_a", &"ruin_b"]:    # every village ruin burns, elsewhere only some
 		var a: PackedFloat32Array = data.instances.get(id, PackedFloat32Array())
-		for i in range(0, a.size(), 5 if id == &"truck_wreck" else 15): atmosphere.add_smoke(Vector3(a[i], a[i + 1] + 0.8, a[i + 2]), 1.0)
+		for i in range(0, a.size(), 5):
+			var at := Vector3(a[i], a[i + 1] + 0.8, a[i + 2]); var near: bool = Vector2(at.x, at.z).distance_to(Vector2(Defs.POINTS[2].pos.x, Defs.POINTS[2].pos.z)) < 75.0
+			if near or id == &"truck_wreck" or i % 15 == 0: atmosphere.add_smoke(at, 1.25 if near else 1.0)
 	Settings.changed.connect(_on_setting); _apply_quality()
 
 ## For tools/bake_map.gd: data and prop colliders without visuals.

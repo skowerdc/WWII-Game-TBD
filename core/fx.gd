@@ -24,8 +24,8 @@ func _ready() -> void:
 	_def(&"dirt", 12, 12, .7, "soft", Color(.2,.15,.1), .06, 5.0, -13.0)
 	_def(&"chip", 10, 10, .6, "soft", Color(.62,.58,.5), .045, 5.0, -13.0)
 	_def(&"mist", 14, 9, .5, "smoke", Color(.42,.02,.02,.7), .32, 1.6, -1.5)
-	_def(&"drops", 16, 22, .8, "soft", Color(.33,.01,.01), .045, 4.2, -11.0)
-	_def(&"gore", 8, 46, 1.0, "soft", Color(.3,.012,.012), .075, 6.5, -11.0)
+	_def(&"drops", 16, 30, .8, "soft", Color(.26,.006,.006), .026, 4.2, -11.0)
+	_def(&"gore", 8, 46, 1.0, "soft", Color(.24,.008,.008), .042, 6.5, -11.0)
 	_def(&"puff", 10, 5, .6, "smoke", Color(.75,.73,.68,.28), .3, .8, .4)
 	_def(&"fire", 6, 22, .45, "smoke", Color(1,.52,.16,.95), 1.5, 7.5, 1.0, true)
 	_def(&"boom_smoke", 6, 26, 2.6, "smoke", Color(.16,.15,.14,.8), 2.6, 4.2, .7)
@@ -39,7 +39,7 @@ func _ready() -> void:
 		var l := OmniLight3D.new(); l.light_color = Color(1,.72,.38); l.light_energy = 2.2; l.omni_range = 6.0; n.add_child(l); n.visible = false; _root.add_child(n); _flashes.append({"n": n, "m": fm, "l": l, "t": 9.0, "len": .05})
 	_splats = MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true
 	var pm := PlaneMesh.new(); pm.size = Vector2.ONE; mm.mesh = pm; mm.instance_count = SPLATS; mm.visible_instance_count = 0; _splats.multimesh = mm
-	var sm := StandardMaterial3D.new(); sm.albedo_texture = _tex.splat; sm.vertex_color_use_as_albedo = true; sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; sm.roughness = .18; sm.metallic_specular = .7; sm.render_priority = 1; sm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var sm := StandardMaterial3D.new(); sm.albedo_texture = _tex.splat; sm.vertex_color_use_as_albedo = true; sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; sm.roughness = .5; sm.metallic_specular = .3; sm.render_priority = 1; sm.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_splats.material_override = sm; _splats.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _splats.custom_aabb = AABB(Vector3(-300,-50,-300), Vector3(600,150,600)); _root.add_child(_splats)
 func clear() -> void:
 	if off: return
@@ -120,7 +120,7 @@ func blood(pos: Vector3, dir: Vector3, dmg: float, _who) -> void:
 func splat(pos: Vector3, n: Vector3, size: float) -> int:
 	var i := _splat_n; _splat_n = (_splat_n + 1) % SPLATS; _splat_tot = mini(_splat_tot + 1, SPLATS)
 	_splats.multimesh.visible_instance_count = _splat_tot
-	_set_splat(i, pos, n, size, randf() * TAU); var c := randf_range(.75, 1.1); _splats.multimesh.set_instance_color(i, Color(.36 * c, .012, .012, 1)); return i
+	_set_splat(i, pos, n, size, randf() * TAU); var c := randf_range(.75, 1.1); _splats.multimesh.set_instance_color(i, Color(.2 * c, .006, .006, 1)); return i
 func _set_splat(i: int, pos: Vector3, n: Vector3, size: float, ang: float) -> void:
 	var b := Basis(Quaternion(Vector3.UP, n) if n.dot(Vector3.UP) > -.99 else Quaternion(Vector3.RIGHT, PI)) * Basis(Vector3.UP, ang)
 	_splats.multimesh.set_instance_transform(i, Transform3D(b.scaled_local(Vector3(size, 1, size)), pos + n * (.012 + .00004 * i)))

@@ -40,6 +40,7 @@ void fragment() {
 	put(col, nr, 1.0, uv, gx, gy, max(road, steep * 0.75), detail);
 	put(col, nr, 2.0, uv, gx, gy, s0.g, detail);
 	put(col, nr, 5.0, uv * 1.35, gx * 1.35, gy * 1.35, s1.r, detail);
+	col.rgb *= mix(1.0, 0.80, road * (1.0 - s1.r * 0.5));   // keep dry roads below white in full sun
 	// wheel ruts, worn centre strip and crisp road edges, so roads read from the command camera
 	float dirt = road * (1.0 - s1.r) * (1.0 - s0.g * 0.6) * smoothstep(0.0, 0.05, s0.r);
 	float rut = exp(-pow((s0.r * 8.0 - 0.95 + (n2.b - 0.5) * 0.25) / 0.24, 2.0)) * dirt;

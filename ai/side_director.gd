@@ -51,7 +51,7 @@ func _income(amount: float) -> void:
 	var t: float = maxf(st.priorities[&"troops"], 0.01); var d: float = st.priorities[&"defense"]; var k: float = st.priorities[&"tech"]
 	if st.defense_level >= 3: d = 0.0
 	if st.upgrades.size() >= Defs.UPGRADES.size() or (st.upgrade_target == &"" and st.tech_pool >= TECH_CAP): k = 0.0
-	if men.size() >= Defs.MEN_CAP and st.supply > 400.0 and d + k > 0.0: t = 0.0
+	if living() >= Defs.MEN_CAP and st.supply > 400.0 and d + k > 0.0: t = 0.0
 	var sum := t + d + k
 	st.supply += amount * t / sum; st.defense_pool += amount * d / sum; st.tech_pool += amount * k / sum
 	if st.defense_level < 3 and st.defense_pool >= DEFENSE_COST[st.defense_level]:
@@ -78,10 +78,8 @@ func _production(dt: float) -> void:
 	_short = 0.0; st.supply -= Defs.ROLE_COST[st.next_role]; st.produce_left = produce_time()
 	spawn(st.next_role, _pick_lane())
 
-func living() -> int:
-	var n := 0
-	for s in Match.soldiers: if is_instance_valid(s) and s.alive and s.side == side and not s.has_meta(&"guard"): n += 1
-	return n
+## Everyone counts toward the 20: field men, the two HQ guards and the player's own soldier.
+func living() -> int: return Match.living(side).size()
 
 func _pick_role() -> StringName:
 	var have := {}; var total := 0.0; var sum := 0.0
@@ -104,7 +102,7 @@ func _pick_lane() -> int:
 	for s in men: n[men[s].lane] += 1; total += 1
 	var best := 1; var gap := -INF
 	for l in 3:
-		var g: float = _lane_share(l) * (total + 1) - n[l]
+		var g: float = _lane_share(l) * (total + 1) - n[l] + randf() * 0.15    # ties fall at random: lane 0 is short for one side only
 		if g > gap: gap = g; best = l
 	return best
 

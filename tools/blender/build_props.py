@@ -572,10 +572,13 @@ def hedge_a():
             a, q = core[i], core[(i+1) % 6]
             if i == 0: continue
             nn = [V((0, x[1]-.6, x[0]*1.6)).normalized() for x in (a, a, q, q)]; b.poly('foliage', [(-L/2, a[1], a[0]), (L/2, a[1], a[0]), (L/2, q[1], q[0]), (-L/2, q[1], q[0])], [(u[0]+.17, u[1]+.17), (u[0]+.34, u[1]+.17), (u[0]+.34, u[1]+.34), (u[0]+.17, u[1]+.34)], [k[i], k[i], k[(i+1) % 6], k[(i+1) % 6]], nn)
+        for s in (-1, 1):       # closed ends
+            q = [(s*L/2, y, z) for z, y in core]; b.poly('foliage', q[::-1] if s > 0 else q, [(u[0]+.25+z*.12, u[1]+.17+(y+.5)*.07) for z, y in core][::-1 if s > 0 else 1], [.6]*6, [(s, .25, 0)]*6)
+            for _ in range(9 if lod == 0 else 3): y = r.uniform(.3, 1.8); card(b, 'hedge', (s*(L/2-.02), y, r.uniform(-.4, .4)), (s, r.gauss(.2, .25), r.gauss(0, .3)), .45 if lod == 0 else .7, r, V((0, .7, 0)), .55+.4*y/2)
         n = 58 if lod == 0 else 26
         for i in range(n):
             t = r.uniform(-.25*pi, 1.25*pi) if lod == 0 else r.uniform(-.1*pi, 1.1*pi); x = (i+.5)/n*L*1.04-L*.52; d = V((0, math.sin(t), math.cos(t))); p = V((x+r.uniform(-.1, .1), 1.1+d.y*1.0, d.z*T)); s = r.uniform(.42, .6) if lod == 0 else r.uniform(.6, .8)
-            card(b, 'hedge', p, d+V((r.gauss(0, .3), .2, r.gauss(0, .2))), s, r, V((x, .7, 0)), (.58+.44*min(1, max(0, p.y)/2.1))*r.uniform(.88, 1.12))
+            card(b, 'hedge', p, d+V((r.gauss(0, .3), 0, r.gauss(0, .2)+(.5 if d.z > 0 else -.5)*max(0, d.y))), s, r, V((x, .7, 0)), (.58+.44*min(1, max(0, p.y)/2.1))*r.uniform(.88, 1.12))
         objs['LOD%d' % lod] = b
     objs['c-convcolonly'] = cbox((0, .85, 0), (2.75, 2.1, 1.05)); export('hedge_a', objs)
 if __name__ == '__main__':

@@ -15,6 +15,8 @@ void vertex() {
 }
 void fragment() {
 	vec4 c = texture(atlas, UV);
+	vec3 g = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+	c.a *= mix(1.0, smoothstep(0.10, 0.26, abs(dot(g, normalize(VERTEX)))), leaf);   // hide cards seen edge-on, they look like stray blades
 	ALBEDO = c.rgb * COLOR.rgb * mix(vec3(0.86, 0.95, 0.82), vec3(1.14, 1.05, 0.96), tone);
 	float lod = max(length(dFdx(UV)), length(dFdy(UV))) * 1024.0;
 	ALPHA = c.a; ALPHA_SCISSOR_THRESHOLD = mix(0.5, 0.28, smoothstep(1.0, 8.0, lod));

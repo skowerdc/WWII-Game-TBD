@@ -82,7 +82,7 @@ func _guards(dt: float) -> void:
 			if not g.is_player and g.order.kind == &"auto": g.order = {"kind": &"hold", "pos": _guard_pos(i), "target": null}
 			continue
 		_guard_t[i] -= dt
-		if _guard_t[i] > 0.0 or AiField.count_near(1 - side, global_position, 55.0) > 0: continue
+		if _guard_t[i] > 0.0 or Match.living(side).size() >= Defs.MEN_CAP or AiField.count_near(1 - side, global_position, 55.0) > 0: continue
 		_guard_t[i] = GUARD_BACK
 		var s := Soldier.create(side, &"rifleman"); s.set_meta(&"guard", true); s.lane = 1; s.position = _guard_pos(i) + Vector3.UP * 0.05; s.rotation.y = rotation.y
 		Match.world.add_child(s); s.global_position = _guard_pos(i) + Vector3.UP * 0.05; guards[i] = s

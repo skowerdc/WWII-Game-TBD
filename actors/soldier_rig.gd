@@ -27,7 +27,7 @@ var _gun_x := Transform3D(Basis.IDENTITY, Vector3(.15,1.25,-.3))
 var _phase := 0.0; var _move_w := 0.0; var _aim_w := 0.0; var _sprint_w := 0.0; var _lean := Vector2.ZERO
 var _vel := Vector3.ZERO; var _kick := 0.0; var _kick_v := 0.0; var _flinch := Vector3.ZERO; var _throw := 0.0; var _bolt := 9.0; var _land := 0.0
 var _yaw := 0.0; var _step_side := 1; var _breath := randf() * 9.0; var _drawn := 0.0; var _blood := 0.0; var _mats: Array = []
-var _rag := {}; var _rag_old := {}; var _rag_t := -1.0; var _rag_links: Array = []; var _overlay: StandardMaterial3D
+var _rag := {}; var _rag_old := {}; var _rag_t := -1.0; var _rag_links: Array = []; var _overlay: StandardMaterial3D; var _slump := 1.0 if randf() < .5 else -1.0
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -345,6 +345,10 @@ func _ragdoll(dt: float) -> void:
 			var h := ds.intersect_ray(q)
 			if h: b = h.position + h.normal * r; _rag_old[k] = b - (mv - h.normal * mv.dot(h.normal)) * .45
 		_rag[k] = b
+	# a body that ends up sitting slumps over sideways
+	if _rag_t > .45 and _rag_t < 2.6 and _rag.Neck.y - minf(_rag["Foot.L"].y, _rag["Foot.R"].y) > .34:
+		var sd: Vector3 = (_rag["UpperArm.R"] - _rag["UpperArm.L"]).normalized() * _slump; sd.y = 0
+		for k in ["Neck","Head","Top","Chest"]: _rag[k] += (sd * 1.5 + Vector3.DOWN) * dt * 1.6
 	for it in 5:
 		for l in _rag_links:
 			var a: Vector3 = _rag[l[0]]; var b: Vector3 = _rag[l[1]]; var d := b - a; var n := d.length()

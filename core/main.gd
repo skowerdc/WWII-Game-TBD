@@ -35,7 +35,8 @@ func start(side: int, difficulty: int) -> void:
 	world = Node3D.new(); world.name = "World"; add_child(world); Match.world = world
 	var map := GameMap.new(); map.name = "Map"; world.add_child(map); map.build()
 	await get_tree().physics_frame; await get_tree().physics_frame
-	for s in 2: world.add_child(Base.create(s))
+	for s in 2:
+		var b := Base.create(s); world.add_child(b); var w := BaseWorks.new(); w.name = "Works"; w.side = s; b.add_child(w)
 	for p in Defs.POINTS: world.add_child(CapturePoint.create(p.id))
 	pc = PlayerControl.new(); pc.name = "PlayerControl"; add_child(pc)
 	command = CommandView.new(); command.name = "CommandView"; add_child(command)

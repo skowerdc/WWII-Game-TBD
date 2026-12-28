@@ -285,9 +285,13 @@ clear2 = np.ones_like(X); mud = ss(5.5, 2.5, SD+n1*.4)
 for x, z, r in craters:
     d = np.hypot(X-x, Z-z)/r+n1*.06; mud = np.maximum(mud, ss(1.55, .9, d)); clear2 *= ss(1.0, 1.8, d)
 mud = np.maximum(mud, .8*ss(.9, 1.6, n2)*ss(8, 3, RD))
+for n in ('ruin_a', 'ruin_b'):
+    for x, z, *_ in props[n]: mud = np.maximum(mud, .85*ss(8.5, 5, np.hypot(X-x, Z-z)+n1*.8+n2*1.2))
+mud = np.maximum(mud, .75*ss(1.0, 1.7, n2)*ss(48, 36, VD)*ss(8, 5, RD))      # dirt dragged over the cobbles
 yard = np.maximum(ss(30, 22, BD+n2*2.5), ss(15, 10, np.hypot(X-FUEL[0], Z-FUEL[1])+n2*1.5))
 yard = np.maximum(yard, .9*ss(17, 11, np.minimum(np.hypot(X-FARM[0], Z-FARM[1]), np.hypot(X-MILL[0], Z-MILL[1]))+n2*1.5))
 cob = np.maximum(ss(17, 14.5, VD+n1*.5), ss(4.4, 3.8, RD+n1*.15)*ss(66, 58, VD))
+cob *= 1-.8*ss(.4, .8, mud)
 RDs = np.minimum(RD, 8-6.6*yard)        # yards look like trodden road dirt
 hdist = HT.query(q)[0].reshape(X.shape)
 grass = ss(2.6, 4.2, RDs+n1*.25)*clear*clear2*ss(4.0, 5.5, SD)*(1-plough)*(1-wheat)*(1-cob)*(1-.8*mud)

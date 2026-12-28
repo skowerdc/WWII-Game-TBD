@@ -68,5 +68,6 @@ func _lanes(k: Dictionary) -> void:
 		elif there > 0: want[p.lane] += 0.5 + there * 0.1
 	if _focus_left <= 0.0:                            # pick the lane to lean on for a while
 		_focus_left = randf_range(70.0, 150.0)
-		_focus = randi() % 3 if randf() < 0.3 else want.find(want.max())
+		var w := want.map(func(x): return x + randf() * 0.2)      # no built-in liking for lane 0
+		_focus = randi() % 3 if randf() < 0.3 else w.find(w.max())
 	for l in 3: _do(&"set_lane", {"lane": l, "value": clampf(0.25 + want[l] * 0.3 + (k.focus if l == _focus else 0.0), 0.05, 1.0)})
