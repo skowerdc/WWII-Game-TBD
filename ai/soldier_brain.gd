@@ -446,7 +446,7 @@ func _check_stuck() -> void:
 func _steer() -> Vector3:
 	if _t < _dodge_t: return _dodge
 	if dest == Vector3.INF: return sep if sep.length_squared() > 0.12 else Vector3.ZERO
-	if path_dest == Vector3.INF or path_dest.distance_squared_to(dest) > 2.0 or (_t - path_t > 6.0 and _far(dest, 3.0)):
+	if path_dest == Vector3.INF or path_dest.distance_squared_to(dest) > 2.0 or (_t - path_t > (25.0 if _far(dest, 90.0) else 6.0) and _far(dest, 3.0)):
 		if AiField.nav_left > 0:
 			AiField.nav_left -= 1; path = AiField.nav_path(soldier.get_world_3d(), _p, dest); path_i = 1; path_dest = dest; path_t = _t
 	if path.is_empty(): return _flat(dest - _p)

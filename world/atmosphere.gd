@@ -11,9 +11,10 @@ var env := Environment.new()
 var _smoke: Array[MultiMeshInstance3D] = []
 signal high_changed(high: bool)
 var _high := false
+var _grade := -1.0
 func _ready() -> void:
 	sun.name = "Sun"; sun.rotation_degrees = Vector3(-42, -52, 0); sun.light_color = Color(1.0, 0.93, 0.80); sun.light_energy = 1.08
-	sun.shadow_enabled = true; sun.shadow_bias = 0.05; sun.shadow_normal_bias = 1.6; sun.shadow_opacity = 0.93; sun.shadow_blur = 0.8; add_child(sun)
+	sun.shadow_enabled = true; sun.shadow_bias = 0.04; sun.shadow_normal_bias = 0.7; sun.shadow_opacity = 0.93; sun.shadow_blur = 0.8; add_child(sun)
 	var sm := ShaderMaterial.new(); sm.shader = load("res://world/sky.gdshader"); sm.set_shader_parameter(&"noise", load("res://assets/textures/noise.png"))
 	var sky := Sky.new(); sky.sky_material = sm; sky.radiance_size = Sky.RADIANCE_SIZE_128; sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	env.background_mode = Environment.BG_SKY; env.sky = sky
@@ -51,5 +52,10 @@ func _range(q: int) -> void:
 func _process(_dt: float) -> void:
 	var c := get_viewport().get_camera_3d()
 	if c == null: return
+	# clean and sunny from above, darker and grimmer at eye level; blends during the drop into a soldier
+	var k := smoothstep(6.0, 40.0, c.global_position.y)
+	if absf(k - _grade) > 0.004:
+		_grade = k; env.tonemap_exposure = lerpf(0.84, 1.0, k); env.adjustment_saturation = lerpf(0.78, 0.94, k); env.adjustment_contrast = lerpf(1.17, 1.08, k)
+		env.fog_light_color = Color(0.62, 0.61, 0.54).lerp(Color(0.76, 0.75, 0.65), k); env.ambient_light_energy = lerpf(0.52, 0.60, k)
 	var h := c.global_position.y > 28.0
 	if h != _high: _high = h; high_changed.emit(h); _range(clampi(Settings.g(&"quality"), 0, 4))
