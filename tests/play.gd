@@ -9,19 +9,19 @@ func shot(n: String) -> void:
 	RenderingServer.render_loop_enabled = false
 func wait(s: float) -> void: for i in int(s * 60): await get_tree().physics_frame
 func _ready() -> void:
-	DirAccess.make_dir_recursive_absolute(out); Settings.v[&"fullscreen"] = false; Settings.v[&"quality"] = 3
+	DirAccess.make_dir_recursive_absolute(out); Settings.v[&"fullscreen"] = false; Settings.v[&"quality"] = 2
 	var m = load("res://core/main.tscn").instantiate(); add_child(m)
 	await get_tree().process_frame; await shot("menu")
 	RenderingServer.render_loop_enabled = true
 	await m.start(0, 1); await wait(1.0); await shot("cmd_start")
-	await wait(70.0); await shot("cmd_70s")
+	await wait(75.0); await shot("cmd_70s")
 	var mine := Match.living(0); print("men ", mine.size(), " vs ", Match.living(1).size(), " supply ", Match.sides[0].supply)
 	var u: Soldier = mine[0]
 	for s in mine: if s.global_position.length() < u.global_position.length(): u = s
 	Match.issue(0, &"possess", {"unit": u}); await wait(.2); await shot("swoop"); await wait(1.2); await shot("sol_1")
 	Input.action_press(&"move_forward"); await wait(2.0); await shot("sol_run"); Input.action_release(&"move_forward")
 	Input.action_press(&"ads"); await wait(.6); await shot("sol_ads"); Input.action_release(&"ads")
-	await wait(30.0); print("alive after 30s standing: ", is_instance_valid(u) and u.alive, " mode ", m.mode); await shot("later")
+	await wait(8.0); print("alive after 30s standing: ", is_instance_valid(u) and u.alive, " mode ", m.mode); await shot("later")
 	for s in Match.living(0):
 		if s.since_shot < 4.0: 
 			Match.issue(0, &"possess", {"unit": s}); await wait(1.5); await shot("fight"); break

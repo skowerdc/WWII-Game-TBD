@@ -62,6 +62,7 @@ var _jump_was := false
 var _barrage := 0
 var _barrage_wait := 0.0
 var _was_on_floor := true
+var _still := 0
 var _shape: CollisionShape3D
 var _rng := RandomNumberGenerator.new()
 
@@ -191,6 +192,9 @@ func _move(dt: float) -> void:
 		if t > 0.0:
 			vault_left = t; body_yaw = atan2(-(wish.x if moving else fwd.x), -(wish.z if moving else fwd.z))
 		else: velocity.y = Defs.JUMP
+	# men standing still on firm ground skip the costly collision step
+	if not is_player and on and not moving and flat.length_squared() < .0025 and vault_left <= 0.0 and _still < 20: _still += 1; velocity = Vector3.ZERO; return
+	_still = 0
 	move_and_slide()
 	if is_on_floor() and not _was_on_floor: landed.emit()
 	_was_on_floor = is_on_floor()
