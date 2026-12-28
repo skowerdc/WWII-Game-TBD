@@ -93,7 +93,7 @@ func burst(id: StringName, pos: Vector3, dir := Vector3.UP, scale := 1.0) -> voi
 
 func shot(s: Soldier, muzzle: Vector3, end: Vector3) -> void:
 	if off: return
-	var id: StringName = {"rifle":&"shot_rifle","lmg":&"shot_lmg","smg":&"shot_smg","sniper":&"shot_sniper"}[s.wpn.model]
+	var id: StringName = {"rifle":&"shot_rifle","lmg":&"shot_lmg","smg":&"shot_smg","sniper":&"shot_sniper","pistol":&"shot_pistol"}[s.wpn.model]
 	var cam := get_viewport().get_camera_3d(); var d := cam.global_position.distance_to(muzzle) if cam else 0.0
 	Sfx.play(id if d < 110.0 else &"shot_far", muzzle, 1.0 if s.side == 0 else 1.1, 3.0 if s.is_player else 0.0)
 	var t: Dictionary = _tracers.pop_front(); _tracers.append(t); t.a = muzzle; t.b = end; t.t = 0.0; t.l = muzzle.distance_to(end)

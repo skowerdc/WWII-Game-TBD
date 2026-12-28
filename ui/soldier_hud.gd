@@ -2,8 +2,9 @@ class_name SoldierHud
 extends Control
 ## Everything on screen while you are a soldier. Each part redraws only as often as it must.
 const HIT_SHOW := 1.6
-const SHORT := {&"rifle_grenade": "Grenade", &"suppress": "Suppress", &"eagle_eye": "Eagle eye"}
+const SOFT := Color("c4bfa9")   ## second-rank text; lighter than on panels because it stands on the scene
 var ui_open := false
+var reticle: Reticle
 var _sights: Control          ## crosshair, scope, hits: every frame
 var _info: Control            ## health, ammo, skills: 20 Hz
 var _compass: Control
@@ -15,6 +16,8 @@ var _hit_time := 0.0
 var _hit_head := false
 var _hp_shown := 100.0
 var _flash := 0.0
+var _hp_alpha := 0.0           ## health bar fades away while you are unhurt
+var _names := 0.0              ## skill names show for a moment after you take a soldier
 var _feed: Array = []         ## [text, colour, time left], only if the setting is on
 var _grenade := Vector3.INF
 
@@ -23,6 +26,7 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_vignette = TextureRect.new(); _vignette.texture = UiKit.tex("vignette"); _vignette.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_vignette.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); _vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE; _vignette.modulate = Color(0, 0, 0, 0); add_child(_vignette)
+	reticle = Reticle.new(); reticle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); reticle.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(reticle)
 	_sights = _part(_draw_sights); _info = _part(_draw_info); _compass = _part(_draw_compass)
 	Events.soldier_hit.connect(_on_hit); Events.soldier_died.connect(_on_died)
 
@@ -56,7 +60,9 @@ func _on_died(s: Object, killer: Object, zone: StringName) -> void:
 	_feed.append(["%s %s" % [["US", "German"][s.side], String(Defs.ROLE_NAME[s.role])] + ("" if by == "" else "  -  " + by) + ("  (head)" if zone == &"head" else ""), UiKit.side_color(s.side), 5.0])
 	if _feed.size() > 5: _feed.pop_front()
 
-func clear() -> void: _hurt.clear(); _hit_time = 0.0; _flash = 0.0; _grenade = Vector3.INF
+func clear() -> void:
+	_names = 5.0
+	_hurt.clear(); _hit_time = 0.0; _flash = 0.0; _grenade = Vector3.INF
 
 func _process(dt: float) -> void:
 	if not is_visible_in_tree(): return
@@ -67,11 +73,13 @@ func _process(dt: float) -> void:
 	_hit_time -= dt; _flash = maxf(0.0, _flash - dt)
 	var me := soldier()
 	if me:
+		_names = maxf(0.0, _names - dt); _hp_alpha = move_toward(_hp_alpha, 1.0 if me.hp < me.max_hp - 1.0 else 0.0, dt / (UiKit.FADE if me.hp < me.max_hp - 1.0 else 1.2))
 		_hp_shown = lerpf(_hp_shown, me.hp, 1.0 - exp(-10.0 * dt))
 		var low := clampf(1.0 - me.hp / (me.max_hp * 0.45), 0, 1)
 		var a := low * (0.62 + 0.14 * sin(Time.get_ticks_msec() * 0.006)) + _flash * 1.2
 		_vignette.modulate = Color(0.45, 0.02, 0.0, clampf(a, 0, 0.9))
 	else: _vignette.modulate.a = 0.0
+	reticle.off = ui_open; reticle.update(me, dt)
 	_sights.queue_redraw(); _compass.queue_redraw()
 	_wait -= dt
 	if _wait <= 0.0: _wait = 0.05; _info.queue_redraw(); _find_grenade(me)
@@ -96,126 +104,88 @@ func _bearing(p: Vector3) -> Vector2:
 func _draw_sights() -> void:
 	var me := soldier(); var cam := get_viewport().get_camera_3d()
 	if me == null or cam == null: return
-	var c := size * 0.5; var ads: float = me.get("ads_amount") if me.get("ads_amount") != null else 0.0
-	var w: Dictionary = Defs.WEAPONS[me.weapon]
-	var scoped: bool = w.has("scope") and ads > 0.9
-	if scoped: _draw_scope(c, me.side)
-	elif not ui_open:
-		if ads < 0.85:
-			var spread: float = me.current_spread() if me.has_method(&"current_spread") else 2.0
-			var gap := clampf(tan(deg_to_rad(spread)) / tan(deg_to_rad(cam.fov * 0.5)) * size.y * 0.5, 5.0, 130.0)
-			var a := (1.0 - ads / 0.85) * 0.92; var ln := 9.0
-			for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
-				_sights.draw_line(c + d * (gap - 1), c + d * (gap + ln + 1), Color(0, 0, 0, a * 0.8), 4.8); _sights.draw_line(c + d * gap, c + d * (gap + ln), Color(1, 0.98, 0.9, a), 2.2)
-		elif Settings.v.get(&"ads_dot", false): _sights.draw_circle(c, 3.2, Color(0, 0, 0, 0.6)); _sights.draw_circle(c, 2.1, UiKit.CREAM)
+	var c := size * 0.5
 	if _hit_time > 0.0:
 		var a := clampf(_hit_time / 0.12, 0, 1)
-		for d: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]: _sights.draw_line(c + d * 8, c + d * 16, Color(UiKit.BAD if _hit_head else Color.WHITE, a), 2.6)
-	for h in _hurt:
-		var b := _bearing(h[0]); var a: float = clampf(h[1] / 0.7, 0, 1); var ang := b.angle()
-		_sights.draw_arc(c, 172, ang - 0.36, ang + 0.36, 20, Color(0, 0, 0, a * 0.35), 15, true); _sights.draw_arc(c, 172, ang - 0.33, ang + 0.33, 20, Color(0.86, 0.1, 0.05, a * 0.9), 9, true)
-		_sights.draw_colored_polygon(PackedVector2Array([c + b * 196, c + b * 177 + b.orthogonal() * 12, c + b * 177 - b.orthogonal() * 12]), Color(0.86, 0.1, 0.05, a * 0.9))
+		for d: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]: _sights.draw_line(c + d * 9, c + d * 14, Color(UiKit.BAD if _hit_head else Color.WHITE, a), 1.5, true)
+	for h in _hurt:                                   # thin arc toward whoever hit you
+		var ang := _bearing(h[0]).angle(); var a: float = clampf(h[1] / 0.7, 0, 1)
+		_sights.draw_arc(c, 150, ang - 0.24, ang + 0.24, 24, Color(0, 0, 0, a * 0.4), 6.0, true); _sights.draw_arc(c, 150, ang - 0.24, ang + 0.24, 24, Color(0.86, 0.24, 0.17, a), 3.2, true)
 	if _grenade != Vector3.INF:
-		var b := _bearing(_grenade); var p := c + b * 128; var pulse := 0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.02)
-		_sights.draw_circle(p, 27, Color(0.05, 0.03, 0.02, 0.8), true, -1, true); _sights.draw_arc(p, 27, 0, TAU, 32, Color(UiKit.BAD, pulse), 4, true)
-		UiKit.draw_icon(_sights, &"frag", p, 34, Color(1, 0.86, 0.7))
-		_sights.draw_colored_polygon(PackedVector2Array([p + b * 45, p + b * 32 + b.orthogonal() * 10, p + b * 32 - b.orthogonal() * 10]), Color(UiKit.BAD, pulse))
-
-func _draw_scope(c: Vector2, side: int) -> void:
-	var h := size.y * 1.04; var r := Rect2(c - Vector2(h, h) * 0.5, Vector2(h, h))
-	_sights.draw_texture_rect(UiKit.tex("scope"), r, false)
-	var k := Color.BLACK
-	_sights.draw_rect(Rect2(0, 0, r.position.x + 1, size.y), k); _sights.draw_rect(Rect2(r.end.x - 1, 0, size.x - r.end.x + 1, size.y), k)
-	var ink := Color(0.02, 0.02, 0.02, 0.95); var rad := h * 0.478
-	if side == Defs.US:  # fine cross hairs, Weaver style
-		_sights.draw_line(c - Vector2(rad, 0), c + Vector2(rad, 0), ink, 2.0); _sights.draw_line(c - Vector2(0, rad), c + Vector2(0, rad), ink, 2.0)
-	else:  # pointed post with side bars, ZF style
-		var g := 34.0
-		_sights.draw_rect(Rect2(c.x - rad, c.y - 4.5, rad - g, 9), ink); _sights.draw_rect(Rect2(c.x + g, c.y - 4.5, rad - g, 9), ink)
-		_sights.draw_rect(Rect2(c.x - 4.5, c.y + 16, 9, rad - 16), ink); _sights.draw_colored_polygon(PackedVector2Array([c, c + Vector2(4.5, 16), c + Vector2(-4.5, 16)]), ink)
-
-func _plate(r: Rect2) -> void:
-	UiKit.metal(_info, r, true, false); _info.draw_style_box(UiKit.box("frame_thin", 16), r)
+		var b := _bearing(_grenade); var p := c + b * 112; var pulse := 0.7 + 0.3 * sin(Time.get_ticks_msec() * 0.016)
+		_sights.draw_circle(p, 19, Color(0.04, 0.045, 0.035, 0.78), true, -1, true); _sights.draw_arc(p, 19, 0, TAU, 40, Color(UiKit.BAD, pulse), 1.6, true)
+		UiKit.draw_icon(_sights, &"frag", p, 24); _sights.draw_polyline(PackedVector2Array([p + b * 25 + b.orthogonal() * 6, p + b * 31, p + b * 25 - b.orthogonal() * 6]), Color(UiKit.BAD, pulse), 2.0, true)
 
 func _draw_info() -> void:
 	var me := soldier()
 	if me == null: return
-	var y := size.y - 24.0
-	# health, bottom left
-	var r := Rect2(24, y - 92, 330, 92); _plate(r)
-	var f := clampf(_hp_shown / me.max_hp, 0, 1); var col := UiKit.GOOD if f > 0.6 else (UiKit.AMBER if f > 0.3 else UiKit.BAD)
-	UiKit.draw_icon(_info, me.role, r.position + Vector2(34, 28), 30, UiKit.side_color(me.side)); UiKit.text(_info, Defs.ROLE_NAME[me.role], r.position.x + 58, r.position.y + 28, 22, UiKit.CREAM, 0, true)
-	UiKit.text(_info, str(ceili(me.hp)), r.end.x - 20, r.position.y + 28, 30, col, 2, true)
-	var bar := Rect2(r.position + Vector2(16, 52), Vector2(r.size.x - 32, 24)); _info.draw_style_box(UiKit.box("groove", 9), bar)
-	var n := 20; var pw := (bar.size.x - 10) / n
-	for i in n:
-		var on := i < ceili(f * n)
-		_info.draw_rect(Rect2(bar.position.x + 5 + i * pw, bar.position.y + 6, pw - 2.5, 12), col if on else Color(1, 1, 1, 0.07))
-	var cap := bar.position.x + 5 + pw * n * Defs.REGEN_CAP - 1.5
-	_info.draw_rect(Rect2(cap, bar.position.y + 2, 2, 20), Color(1, 1, 1, 0.5))
-	# weapon and ammo, bottom right
-	var w: Dictionary = Defs.WEAPONS[me.weapon]
-	r = Rect2(size.x - 24 - 290, y - 92, 290, 92); _plate(r)
-	UiKit.text(_info, w.name, r.end.x - 20, r.position.y + 26, 22, UiKit.CREAM, 2, true)
-	var left: float = me.get("reload_left") if me.get("reload_left") != null else 0.0
-	var low: bool = me.ammo <= maxi(1, w.mag / 4)
-	var x := r.end.x - 20 - UiKit.text(_info, "/ %d" % me.reserve, r.end.x - 20, r.position.y + 63, 26, UiKit.DIM if me.reserve > 0 else UiKit.BAD, 2, true)
-	UiKit.text(_info, str(me.ammo), x - 10, r.position.y + 60, 46, UiKit.BAD if low else UiKit.AMBER, 2, true)
-	if left > 0.0:
-		var t: float = 1.0 - left / maxf(0.1, me.reload_total)
-		UiKit.text(_info, "Reloading", r.position.x + 18, r.position.y + 56, 20, UiKit.AMBER); _info.draw_rect(Rect2(r.position.x + 18, r.position.y + 72, 90, 6), Color(0, 0, 0, 0.6)); _info.draw_rect(Rect2(r.position.x + 18, r.position.y + 72, 90 * t, 6), UiKit.AMBER)
-	elif low and me.reserve > 0: UiKit.text(_info, "Reload  [%s]" % Settings.bind_text(&"reload"), r.position.x + 18, r.position.y + 62, 20, UiKit.BAD, 0, true)
-	for i in 2: _skill(me, i, Rect2(r.position.x - 8 - (2 - i) * 98, y - 92, 92, 92))
-	for i in _feed.size(): UiKit.text(_info, _feed[i][0], size.x - 30, 120 + i * 28, 20, Color(_feed[i][1], clampf(_feed[i][2], 0, 1)), 2, true, true)
+	var ci := _info; var y := size.y - 32.0; var x := 40.0
+	UiKit.gradient(ci, Rect2(0, 0, size.x, 170), 0.40)
+	# health, bottom left: gone while you are unhurt
+	var f := clampf(_hp_shown / me.max_hp, 0, 1)
+	if _hp_alpha > 0.01:
+		var a := _hp_alpha; var col := UiKit.CREAM if f > 0.6 else (UiKit.BRASS if f > 0.3 else UiKit.BAD)
+		UiKit.shade(ci, Rect2(-120, y - 100, 480, 190), 0.5 * a)
+		var w := UiKit.number(ci, str(ceili(me.hp)), x, y - 18, 24, Color(col, a), 0, 500, true); UiKit.caps(ci, "Health", x + w + 8, y - 16, Color(SOFT, a), 0, 16, true)
+		ci.draw_rect(Rect2(x - 1, y - 1, 202, 5), Color(0, 0, 0, 0.45 * a)); ci.draw_rect(Rect2(x, y, 200, 3), Color(UiKit.CREAM, 0.22 * a)); ci.draw_rect(Rect2(x, y, 200 * f, 3), Color(col, a))
+		ci.draw_rect(Rect2(x + 200 * Defs.REGEN_CAP, y - 4, UiKit.hair, 3), Color(UiKit.CREAM, 0.6 * a))
+	# weapons, bottom right: the one in hand large, the other small above it
+	x = size.x - 40.0; UiKit.shade(ci, Rect2(x - 560, y - 170, 760, 320), 0.72)
+	var guns: Array = me.get("guns") if me.get("guns") is Array else []; var slot: int = me.get("slot") if me.get("slot") != null else 0
+	var w: Dictionary = Defs.WEAPONS[me.weapon]; var low: bool = me.ammo <= maxi(1, w.mag / 4); var reload: float = me.get("reload_left") if me.get("reload_left") != null else 0.0
+	var rw := UiKit.number(ci, str(me.reserve), x, y - 8, 20, SOFT if me.reserve > 0 else UiKit.BAD, 2, 500, true)
+	UiKit.vline(ci, x - rw - 9, y - 18, 20, UiKit.LINE_HI)
+	var aw := UiKit.number(ci, str(me.ammo), x - rw - 18, y - 14, 38, UiKit.BAD if low else UiKit.CREAM, 2, 500, true)
+	var left := x - rw - 18 - maxf(aw, 40.0) - 14
+	var pistol: bool = w.model == "pistol"
+	UiKit.picture_fit(ci, UiKit.gun(me.weapon), Rect2(left - 176, y - 38, 176, 46) if not pistol else Rect2(left - 176, y - 38, 176, 42), Color(1.12, 1.1, 1.04), 2)
+	UiKit.caps(ci, w.name, x, y - 48, UiKit.CREAM, 2, 16, true)
+	if reload > 0.0:
+		var t: float = clampf(1.0 - reload / maxf(0.1, me.reload_total), 0, 1); ci.draw_rect(Rect2(left - 176, y + 12, x - left + 176, 2), Color(UiKit.CREAM, 0.2)); ci.draw_rect(Rect2(left - 176, y + 12, (x - left + 176) * t, 2), UiKit.BRASS)
+	elif low and me.reserve > 0: UiKit.text(ci, "%s  Reload" % UiKit.key(&"reload"), size.x * 0.5, size.y * 0.5 + 64, 18, UiKit.CREAM, 1, 600, true)
+	if guns.size() > 1:
+		var o: Dictionary = guns[1 - slot]; var oy := y - 82
+		var kw := UiKit.text(ci, UiKit.key(&"sidearm" if slot == 0 else &"primary", str(2 - slot)), x, oy, 16, SOFT, 2, 500, true)
+		var nw := UiKit.number(ci, "%d" % o.ammo, x - kw - 12, oy, 17, Color(UiKit.CREAM, 0.8), 2, 500, true)
+		UiKit.picture_fit(ci, UiKit.gun(o.id), Rect2(x - kw - nw - 24 - 84, oy - 12, 84, 24), Color(1.5, 1.48, 1.4, 0.85), 2)
+	for i in 2: _skill(me, i, Vector2(left - 176 - 40 - (1 - i) * 88, y))
+	for i in _feed.size(): UiKit.text(ci, _feed[i][0], size.x - 40, 104 + i * 24, 17, Color(_feed[i][1], clampf(_feed[i][2], 0, 1)), 2, 500, true)
 
-func _skill(me: Object, slot: int, r: Rect2) -> void:
-	var k: Dictionary = Defs.SKILLS[me.role][slot]; _plate(r)
-	var cds: Variant = me.get("cooldown"); var left: float = cds[slot] if cds is Array else (0.0 if me.skill_ready(slot) else 1.0)
+## Line icon, key below, and a countdown while it recharges.
+func _skill(me: Object, slot: int, at: Vector2) -> void:
+	var k: Dictionary = Defs.SKILLS[me.role][slot]; var cds: Variant = me.get("cooldown"); var left: float = cds[slot] if cds is Array else 0.0
 	var act: float = me.get("active_left") if slot == 1 and me.get("active_left") != null else 0.0
-	var ready := left <= 0.0; var c := r.position + Vector2(46, 38)
-	if act > 0.0:
-		_info.draw_rect(r.grow(-7), Color(UiKit.AMBER, 0.3)); _info.draw_rect(Rect2(r.position.x + 7, r.end.y - 12, (r.size.x - 14) * act / float(k.get("time", 1.0)), 4), UiKit.AMBER)
-	elif slot == 0 and me.get("deployed") == true: _info.draw_rect(r.grow(-7), Color(UiKit.AMBER, 0.3))
-	UiKit.draw_icon(_info, k.id, c, 46, UiKit.CREAM if ready or act > 0.0 else Color(0.62, 0.62, 0.55, 0.55))
-	if not ready and act <= 0.0:
-		var f := clampf(left / k.cd, 0, 1); var pts := PackedVector2Array([c]); var steps := maxi(2, ceili(f * 28))
-		for i in steps + 1: pts.append(c + Vector2.from_angle(-PI / 2 - TAU * f * (1.0 - i / float(steps))) * 29)
-		if f > 0.02: _info.draw_colored_polygon(pts, Color(0, 0, 0, 0.6))
-		UiKit.text(_info, str(ceili(left)), c.x, c.y, 28, UiKit.CREAM, 1, true, true)
-	var key := Settings.bind_text(&"skill_1" if slot == 0 else &"skill_2")
-	UiKit.text(_info, key, r.position.x + 14, r.position.y + 18, 20, UiKit.AMBER, 0, true, true)
-	UiKit.text(_info, SHORT.get(k.id, k.name.split(" ")[0]), c.x, r.end.y - 21, 18, UiKit.CREAM if ready else UiKit.DIM, 1)
+	var on: bool = act > 0.0 or (slot == 0 and me.get("deployed") == true); var c := at + Vector2(-20, -24); var r := Rect2(c - Vector2(20, 20), Vector2(40, 40))
+	_info.draw_rect(r, Color(0.03, 0.036, 0.026, 0.42)); UiKit.frame(_info, r, UiKit.BRASS if on else UiKit.LINE)
+	UiKit.draw_icon(_info, k.id, c, 26, UiKit.BRASS if on else (UiKit.CREAM if left <= 0.0 else Color(UiKit.CREAM, 0.28)))
+	if act > 0.0: _info.draw_rect(Rect2(r.position.x, r.end.y - 2, 40 * act / float(k.get("time", 1.0)), 2), UiKit.BRASS)
+	elif left > 0.0 and k.cd > 1.5:
+		UiKit.number(_info, str(ceili(left)), c.x, c.y, 20, UiKit.CREAM, 1, 500, true); _info.draw_rect(Rect2(r.position.x, r.end.y - 2, 40 * (1.0 - clampf(left / k.cd, 0, 1)), 2), Color(UiKit.CREAM, 0.6))
+	UiKit.text(_info, UiKit.key(&"skill_1" if slot == 0 else &"skill_2"), c.x, at.y + 8, 16, SOFT, 1, 500, true)
+	if _names > 0.0: UiKit.text(_info, k.name, c.x, at.y - 58, 16, Color(UiKit.CREAM, minf(1.0, _names)), 1, 500, true)
 
 func _draw_compass() -> void:
-	var cam := get_viewport().get_camera_3d(); var me := soldier()
+	var cam := get_viewport().get_camera_3d(); var me := soldier(); var ci := _compass
 	if cam == null or me == null: return
-	var fwd := -cam.global_basis.z; var yaw := atan2(fwd.x, -fwd.z)
-	var c := Vector2(size.x * 0.5, 96.0); var half := 230.0; var per := half / deg_to_rad(62.0)
-	_compass.draw_rect(Rect2(c.x - half, c.y - 17, half * 2, 34), Color(0.05, 0.06, 0.04, 0.5))
+	var fwd := -cam.global_basis.z; var yaw := atan2(fwd.x, -fwd.z); var c := Vector2(size.x * 0.5, 92.0); var half := 200.0; var per := half / deg_to_rad(70.0)
+	for i in 6: UiKit.hline(ci, c.x - half + i * half / 3.0, c.y, half / 3.0, Color(UiKit.CREAM, [0.12, 0.3, 0.5, 0.5, 0.3, 0.12][i]))
 	for i in 24:
 		var d := wrapf(TAU * i / 24.0 - yaw, -PI, PI); var x := d * per
-		if absf(x) > half - 12: continue
+		if absf(x) > half - 8: continue
 		var a := 1.0 - pow(absf(x) / half, 3.0)
 		if i % 3 == 0:
-			var word: String = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][i / 3]
-			UiKit.text(_compass, word, c.x + x, c.y - 1, 22 if i % 6 == 0 else 18, Color(UiKit.CREAM, a), 1, i % 6 == 0)
-		else: _compass.draw_rect(Rect2(c.x + x - 1, c.y - 5, 2, 9), Color(UiKit.CREAM, a * 0.5))
+			UiKit.vline(ci, c.x + x, c.y, 7, Color(UiKit.CREAM, a * 0.9)); UiKit.text(ci, ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][i / 3], c.x + x, c.y + 18, 17 if i % 6 == 0 else 16, Color(UiKit.CREAM if i % 6 == 0 else SOFT, a), 1, 600 if i % 6 == 0 else 500, true)
+		else: UiKit.vline(ci, c.x + x, c.y, 4, Color(UiKit.CREAM, a * 0.5))
 	var goal := goal_point(me)
 	for i in Defs.POINTS.size():
 		var to: Vector3 = Defs.POINTS[i].pos - me.global_position; var x := wrapf(atan2(to.x, -to.z) - yaw, -PI, PI) * per
-		if i != goal and absf(x) > half - 12: continue
-		x = clampf(x, -half + 12, half - 12)
-		var p := Vector2(c.x + x, c.y + 24); var col := UiKit.side_color(Minimap.point_owner(i))
-		_compass.draw_circle(p, 11 if i == goal else 7, Color(0, 0, 0, 0.65), true, -1, true); _compass.draw_circle(p, 9 if i == goal else 5.5, col, true, -1, true)
-		if i == goal: UiKit.draw_icon(_compass, &"flag", p + Vector2(1, 0), 13, Color(0.05, 0.05, 0.04))
-	_compass.draw_colored_polygon(PackedVector2Array([c + Vector2(-6, -22), c + Vector2(6, -22), c + Vector2(0, -14)]), UiKit.AMBER)
+		if i != goal and absf(x) > half - 8: continue
+		var p := Vector2(c.x + clampf(x, -half + 6, half - 6), c.y - 6); var z := 5.0 if i == goal else 3.0
+		ci.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -z), p + Vector2(z, 0), p + Vector2(0, z), p + Vector2(-z, 0)]), UiKit.BRASS if i == goal else UiKit.side_color(Minimap.point_owner(i)))
+	UiKit.vline(ci, c.x, c.y - 4, 12, Color.WHITE)
 	if goal >= 0:
-		var g: Dictionary = Defs.POINTS[goal]; var dist: float = (g.pos - me.global_position).length(); var who := Minimap.point_owner(goal)
-		var verb := "Hold the" if who == me.side else "Take the"
-		var s := "%s %s" % [verb, g.name] + ("" if dist < Defs.CAPTURE_RADIUS else ",  %d m" % roundi(dist))
-		var w := UiKit.font(true).get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x + 24.0
-		_compass.draw_rect(Rect2(c.x - w * 0.5, c.y + 38, w, 28), Color(0.05, 0.06, 0.04, 0.45))
-		UiKit.text(_compass, s, c.x, c.y + 52, 21, UiKit.CREAM, 1, true, true)
+		var g: Dictionary = Defs.POINTS[goal]; var dist: float = (g.pos - me.global_position).length()
+		UiKit.text(ci, ("Hold the " if Minimap.point_owner(goal) == me.side else "Take the ") + String(g.name) + ("" if dist < Defs.CAPTURE_RADIUS else ", %d m" % roundi(dist)), c.x, c.y + 42, 18, UiKit.CREAM, 1, 600, true)
 
 ## Next point on this soldier's lane: the first one we do not hold, else the last one we do.
 static func goal_point(me: Object) -> int:

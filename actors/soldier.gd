@@ -11,6 +11,7 @@ class Cmd:
 	var reload := false
 	var skill1 := false
 	var skill2 := false
+	var slot := -1                ## 0 main weapon, 1 pistol, -1 no change
 	var aim := Vector3.ZERO       ## world point to aim at
 
 const HEIGHT := 1.8
@@ -30,8 +31,15 @@ var lane := 1
 var order := {"kind": &"auto", "pos": Vector3.ZERO, "target": null}
 var weapon: StringName
 var wpn: Dictionary
-var ammo := 0
-var reserve := 0
+var guns: Array = []              ## [{id, ammo, reserve}] main weapon and pistol
+var slot := 0
+var switch_left := 0.0            ## time until the new weapon is up
+var ammo: int:
+	get: return guns[slot].ammo
+	set(n): guns[slot].ammo = n
+var reserve: int:
+	get: return guns[slot].reserve
+	set(n): guns[slot].reserve = n
 var crouched := false
 var crouch_amount := 0.0
 var ads_amount := 0.0
@@ -69,13 +77,14 @@ var _rng := RandomNumberGenerator.new()
 signal fired
 signal reloaded
 signal landed
+signal switched
 
 static func create(p_side: int, p_role: StringName) -> Soldier:
 	var s := Soldier.new()
 	s.side = p_side; s.role = p_role
-	s.weapon = Defs.LOADOUT[p_side][p_role]
-	s.wpn = Defs.WEAPONS[s.weapon]
-	s.ammo = s.wpn.mag; s.reserve = s.wpn.reserve
+	for id: StringName in [Defs.LOADOUT[p_side][p_role], Defs.SIDEARM[p_side]]:
+		s.guns.append({"id": id, "ammo": int(Defs.WEAPONS[id].mag), "reserve": int(Defs.WEAPONS[id].reserve)})
+	s.weapon = s.guns[0].id; s.wpn = Defs.WEAPONS[s.weapon]
 	return s
 
 func _ready() -> void:
@@ -126,7 +135,7 @@ func can_see(point: Vector3) -> bool: return Ballistics.clear_line(eye_pos(), po
 func current_spread() -> float:
 	var s := lerpf(wpn.hip, wpn.ads, smoothstep(0.55, 1.0, ads_amount))
 	var sp := Vector2(velocity.x, velocity.z).length()
-	s += lerpf(1.0, 0.35, ads_amount) * sp / Defs.RUN * (2.2 if wpn.model == "sniper" else 1.1)
+	s += lerpf(1.0, 0.35, ads_amount) * sp / Defs.RUN * (1.6 if wpn.model == "sniper" else 0.8)
 	s += bloom
 	if not is_on_floor(): s += 3.0
 	if crouched: s *= 0.75
@@ -225,12 +234,31 @@ func _aim(dt: float) -> void:
 	if vault_left > 0.0: yaw = body_yaw
 	elif sprinting and cmd.move.length() > 0.1: yaw = atan2(-cmd.move.x, -cmd.move.z); rate = 11.0
 	body_yaw = lerp_angle(body_yaw, yaw, 1.0 - exp(-rate * dt))
-	var can_ads := cmd.ads and not sprinting and vault_left <= 0.0 and not (is_reloading() and wpn.has("scope"))
+	var can_ads := cmd.ads and switch_left <= 0.0 and not sprinting and vault_left <= 0.0 and not (is_reloading() and wpn.has("scope"))
 	ads_amount = move_toward(ads_amount, 1.0 if can_ads else 0.0, dt / float(wpn.ads_time))
+
+func last_seen_enemy_close() -> bool:
+	for e in Match.soldiers:
+		if e.side != side and e.alive and e.global_position.distance_squared_to(global_position) < 260.0 and can_see(e.chest_pos()): return true
+	return false
 
 func reload_speed() -> float: return 1.6 if power_on(&"adrenaline") else 1.0
 
+## Draw the main weapon (0) or the pistol (1).
+func switch_to(n: int) -> void:
+	if n == slot or n < 0 or n >= guns.size() or vault_left > 0.0: return
+	slot = n; weapon = guns[n].id; wpn = Defs.WEAPONS[weapon]
+	reload_left = 0.0; ads_amount = 0.0; deployed = false; bloom = 0.0; _queue = 0.0
+	switch_left = 0.32 if n == 1 else 0.5
+	fire_wait = maxf(fire_wait, switch_left)
+	Sfx.play(&"draw", eye_pos()); switched.emit()
+
 func _weapon(dt: float) -> void:
+	switch_left = maxf(0.0, switch_left - dt)
+	if cmd.slot >= 0: switch_to(cmd.slot)
+	if not is_player:   # an empty rifle at close range means pistol, and back again when it is quiet
+		if slot == 0 and ammo <= 0 and is_reloading() and reload_left > 0.9 and cmd.aim.distance_squared_to(global_position) < 300.0 and last_seen_enemy_close(): switch_to(1)
+		elif slot == 1 and (since_shot > 3.0 and spawn_time > 3.0 and switch_left <= 0.0 or ammo <= 0): switch_to(0); start_reload()
 	if reload_left > 0.0:
 		reload_left -= dt * reload_speed()
 		if reload_left <= 0.0:

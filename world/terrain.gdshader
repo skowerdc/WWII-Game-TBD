@@ -30,7 +30,7 @@ void fragment() {
 	if (detail > 1) col = mix(col, texture(alb, vec3(vec2(uv.y, -uv.x) * 0.31, 0.0)), 0.35);
 	vec4 nr = vec4(0.95, 0.5, 0.95, 0.5);
 	if (detail > 0) nr = textureGrad(nrm, vec3(uv, 0.0), gx, gy);
-	col.rgb *= mix(vec3(0.76, 0.83, 0.82), vec3(1.05, 0.95, 0.90), smoothstep(0.25, 0.75, n1.b * 0.7 + n2.r * 0.3));
+	col.rgb *= mix(vec3(0.80, 0.86, 0.84), vec3(1.08, 1.00, 0.92), smoothstep(0.25, 0.75, n1.b * 0.7 + n2.r * 0.3));
 	float steep = smoothstep(0.86, 0.74, wn.y);
 	float road = smoothstep(2.75, 2.25, rd);
 	put(col, nr, 4.0, uv, gx, gy, s1.g, detail);
@@ -40,7 +40,7 @@ void fragment() {
 	put(col, nr, 1.0, uv, gx, gy, max(road, steep * 0.75), detail);
 	put(col, nr, 2.0, uv, gx, gy, s0.g, detail);
 	put(col, nr, 5.0, uv * 1.35, gx * 1.35, gy * 1.35, s1.r, detail);
-	col.rgb *= mix(1.0, 0.80, road * (1.0 - s1.r * 0.5));   // keep dry roads below white in full sun
+	col.rgb *= mix(1.0, 0.80, 0.55 * road * (1.0 - s1.r));   // keep dry roads below white in full sun
 	// wheel ruts, worn centre strip and crisp road edges, so roads read from the command camera
 	float dirt = road * (1.0 - s1.r) * (1.0 - s0.g * 0.6) * smoothstep(0.0, 0.05, s0.r);
 	float rut = exp(-pow((s0.r * 8.0 - 0.95 + (n2.b - 0.5) * 0.25) / 0.24, 2.0)) * dirt;

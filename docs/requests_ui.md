@@ -1,6 +1,6 @@
-# Requests from the UI worker
-1. core/settings.gd: add `&"ads_dot": false` to `v`. The UI adds it at start for now (`UiKit.setup_settings`).
-2. core/settings.gd: `OS.get_cmdline_args()` does not contain `--windowed`, so test runs still go fullscreen. `DisplayServer.window_get_mode()` at start, or a user argument after `--`, would work.
-3. core/settings.gd: the command view keys A (attack move), H (hold), G (back to lane) and Space (jump to the last alert) are fixed in ui/command_view.gd. To make them rebindable, add actions for them to `ACTIONS`; the Keys page shows any new action by itself.
-4. actors: US soldier models wear the British Brodie helmet. By 1944 it should be the M1 helmet. The render in docs/art/ots.jpg, used as the menu picture, has the same problem.
-5. Sound names used through `Sfx.ui`: ui_click, ui_tab, radio, alert, head.
+# Notes from the UI worker
+Nothing is blocking. Settings `ads_reticle`, `reticle_scale` and the new actions are all in use; `ads_dot` is gone.
+UI pictures are baked from the real game. Run these again after the models or the map change:
+1. Portraits, weapons, buildings: `xvfb-run -a godot --path . --rendering-method gl_compatibility --fixed-fps 60 res://tests/ui/bake_art.tscn`
+2. Recon map: `godot --headless --path . -s res://tests/ui/dump_map.gd`, then `python3 ui/art/make_map.py`
+Request: all soldiers share one face, which shows in the portraits. Two or three face textures would help.

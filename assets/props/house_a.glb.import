@@ -42,25 +42,25 @@ materials/extract_format=0
 materials/extract_path=""
 _subresources={
 "materials": {
-"cobble": {
+"ashlar": {
 "use_external/enabled": true,
-"use_external/fallback_path": "res://assets/textures/mat_cobble.tres",
-"use_external/path": "res://assets/textures/mat_cobble.tres"
+"use_external/fallback_path": "res://assets/textures/mat_ashlar.tres",
+"use_external/path": "res://assets/textures/mat_ashlar.tres"
 },
 "dark": {
 "use_external/enabled": true,
 "use_external/fallback_path": "res://assets/textures/mat_dark.tres",
 "use_external/path": "res://assets/textures/mat_dark.tres"
 },
+"paint": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/textures/mat_paint.tres",
+"use_external/path": "res://assets/textures/mat_paint.tres"
+},
 "planks": {
 "use_external/enabled": true,
 "use_external/fallback_path": "res://assets/textures/mat_planks.tres",
 "use_external/path": "res://assets/textures/mat_planks.tres"
-},
-"plaster": {
-"use_external/enabled": true,
-"use_external/fallback_path": "res://assets/textures/mat_plaster.tres",
-"use_external/path": "res://assets/textures/mat_plaster.tres"
 },
 "slate": {
 "use_external/enabled": true,

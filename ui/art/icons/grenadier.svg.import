@@ -2,7 +2,7 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://foii7wjvwtfi"
+uid="uid://dah62abrkg2et"
 path="res://.godot/imported/grenadier.svg-83acde8829d790797d6a1144eaf16648.ctex"
 metadata={
 "vram_texture": false
@@ -41,6 +41,6 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=0
-svg/scale=2.0
+svg/scale=4.0
 editor/scale_with_editor_scale=false
 editor/convert_colors_with_editor_theme=false

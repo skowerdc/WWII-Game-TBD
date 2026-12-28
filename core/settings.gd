@@ -7,14 +7,16 @@ var v := {
 	&"quality": 2, &"gore": true, &"sens_hip": 1.0, &"sens_ads": 0.7, &"sens_scope": 0.45, &"sens_command": 1.0,
 	&"invert_y": false, &"ads_toggle": false, &"crouch_toggle": true, &"sprint_toggle": false, &"fov": 70.0,
 	&"vol_master": 0.8, &"vol_sfx": 1.0, &"vol_ui": 0.8, &"vsync": true, &"fullscreen": true, &"fps_cap": 0, &"show_fps": false,
-	&"hit_markers": false, &"headshot_sound": false, &"kill_feed": false, &"camera_shake": 1.0, &"ads_dot": false,
+	&"hit_markers": false, &"headshot_sound": false, &"kill_feed": false, &"camera_shake": 1.0, &"ads_reticle": true, &"reticle_scale": 1.0,
 }
 const ACTIONS := {  ## action: [label, default]. "m1" style = mouse button
 	&"move_forward": ["Move forward", KEY_W], &"move_back": ["Move back", KEY_S], &"move_left": ["Move left", KEY_A], &"move_right": ["Move right", KEY_D],
 	&"sprint": ["Sprint", KEY_SHIFT], &"crouch": ["Crouch", KEY_C], &"jump": ["Jump or vault", KEY_SPACE],
 	&"fire": ["Fire", "m1"], &"ads": ["Aim down sights", "m2"], &"reload": ["Reload", KEY_R], &"shoulder": ["Swap shoulder", KEY_Q],
+	&"primary": ["Main weapon", KEY_1], &"sidearm": ["Pistol", KEY_2], &"next_weapon": ["Switch weapon", "m4"],
 	&"skill_1": ["Skill 1", KEY_3], &"skill_2": ["Skill 2", KEY_4], &"hq_menu": ["HQ radio menu", KEY_TAB], &"drop_in": ["Take control / back to command", KEY_F],
 	&"radio_yes": ["Radio: yes", KEY_Y], &"radio_no": ["Radio: no", KEY_N], &"pause": ["Pause", KEY_ESCAPE],
+	&"cmd_attack": ["Command: attack move", KEY_A], &"cmd_hold": ["Command: hold", KEY_H], &"cmd_auto": ["Command: back to automatic", KEY_G], &"cmd_base": ["Command: go to base", KEY_SPACE],
 }
 ## Gamepad layout (Steam Deck). Buttons by JoyButton, axes as [JoyAxis, sign].
 const PAD := {
@@ -23,7 +25,7 @@ const PAD := {
 	&"fire": [JOY_AXIS_TRIGGER_RIGHT, 1], &"ads": [JOY_AXIS_TRIGGER_LEFT, 1],
 	&"sprint": JOY_BUTTON_LEFT_STICK, &"crouch": JOY_BUTTON_B, &"jump": JOY_BUTTON_A, &"reload": JOY_BUTTON_X, &"shoulder": JOY_BUTTON_RIGHT_STICK,
 	&"skill_1": JOY_BUTTON_LEFT_SHOULDER, &"skill_2": JOY_BUTTON_RIGHT_SHOULDER, &"hq_menu": JOY_BUTTON_BACK, &"drop_in": JOY_BUTTON_Y,
-	&"radio_yes": JOY_BUTTON_DPAD_UP, &"radio_no": JOY_BUTTON_DPAD_DOWN, &"pause": JOY_BUTTON_START}
+	&"next_weapon": JOY_BUTTON_DPAD_RIGHT, &"radio_yes": JOY_BUTTON_DPAD_UP, &"radio_no": JOY_BUTTON_DPAD_DOWN, &"pause": JOY_BUTTON_START}
 var binds := {}
 func _init() -> void:
 	for a in ACTIONS: binds[a] = ACTIONS[a][1]
@@ -53,7 +55,7 @@ func reset_binds() -> void:
 	save(); changed.emit(&"binds")
 func bind_text(action: StringName) -> String:
 	var b = binds[action]
-	if b is String: return {"m1":"Left mouse","m2":"Right mouse","m3":"Middle mouse"}.get(b, "Mouse " + b.substr(1))
+	if b is String: return {"m1":"Left mouse","m2":"Right mouse","m3":"Middle mouse","m4":"Wheel up","m5":"Wheel down"}.get(b, "Mouse " + b.substr(1))
 	return OS.get_keycode_string(b)
 func _apply_bind(a: StringName) -> void:
 	if not InputMap.has_action(a): InputMap.add_action(a, 0.3)

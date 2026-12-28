@@ -1,160 +1,166 @@
 class_name UiKit
-## Shared look of the UI: colours, fonts, metal textures, icons, theme and small builders.
-const AMBER := Color("ffb347")
-const CREAM := Color("ece4c8")
-const DIM := Color("b3b094")
-const GOOD := Color("8fce5a")
-const BAD := Color("e8452c")
-const INK := Color("2b2618")
-const TEX := "res://ui/art/tex/%s.png"
-const ICON := "res://ui/art/icons/%s.svg"
-const MAP_HALF := Defs.MAP_SIZE * 0.5
+## Shared look of the UI. Dark olive glass, hairlines, cream text, one brass accent. Everything sits on an 8 px grid.
+const GLASS := Color(0.042, 0.050, 0.036, 0.82)
+const DEEP := Color(0.030, 0.036, 0.026, 0.94)
+const CREAM := Color("d9d3bf")
+const DIM := Color("a09c86")
+const BRASS := Color("c2a366")
+const LINE := Color(0.85, 0.82, 0.72, 0.16)
+const LINE_HI := Color(0.85, 0.82, 0.72, 0.45)
+const GOOD := Color("9db07a")
+const BAD := Color("cf5a45")
+const INK := Color("342e24")
+const TEAM := [Color("7ea6c6"), Color("d0734a")]
+const INK_TEAM := [Color("2d5475"), Color("a3401f")]
+const FADE := 0.12
 const SOUND := {&"click": &"ui_click", &"select": &"ui_tab", &"order": &"ui_click", &"radio_yes": &"ui_click", &"radio_no": &"ui_click", &"headshot": &"head"}
 static var _cache := {}
 static var _theme: Theme
+static var hair := 1.0          ## width of one screen pixel in UI units, set by Hud and MainMenu
 
-static func tex(id: String) -> Texture2D:
-	if not _cache.has(id): _cache[id] = load(TEX % id)
-	return _cache[id]
+static func fit(c: Control) -> void:
+	hair = maxf(1.0, roundf(c.get_viewport().get_final_transform().get_scale().x)) / maxf(0.1, c.get_viewport().get_final_transform().get_scale().x)
 
-static func icon(id: StringName) -> Texture2D:
-	var k := "i_" + id
-	if not _cache.has(k):
-		var p := ICON % id
-		_cache[k] = load(p) if ResourceLoader.exists(p) else load(ICON % "star")
-	return _cache[k]
+static func _load(path: String) -> Resource:
+	if not _cache.has(path): _cache[path] = load(path) if ResourceLoader.exists(path) else null
+	return _cache[path]
+static func tex(id: String) -> Texture2D: return _load("res://ui/art/tex/%s.png" % id)
+static func icon(id: StringName) -> Texture2D: return _load("res://ui/art/icons/%s.svg" % id)
+static func portrait(side: int, role: StringName) -> Texture2D: return _load("res://ui/art/portraits/%s_%s.png" % [["us", "de"][side], role])
+static func gun(id: StringName) -> Texture2D: return _load("res://ui/art/weapons/%s.png" % id)
+static func building(side: int, id: StringName) -> Texture2D: return _load("res://ui/art/buildings/%s_%s.png" % [["us", "de"][side], id])
 
-static func font(bold := false) -> Font:
-	return _load_font("saira_condensed_700" if bold else "saira_condensed_500")
-
-static func title_font() -> Font: return _load_font("black_ops_one")
-
-static func _load_font(id: String) -> Font:
-	var k := "f_" + id
-	if not _cache.has(k): _cache[k] = load("res://ui/art/fonts/%s.woff2" % id)
-	return _cache[k]
-
-static func box(id: String, margin: float, pad_x := -1.0, pad_y := -1.0, tile := false) -> StyleBoxTexture:
-	var k := "b_%s_%s_%s_%s" % [id, margin, pad_x, pad_y]
-	if _cache.has(k): return _cache[k]
-	var b := StyleBoxTexture.new()
-	b.texture = tex(id)
-	b.set_texture_margin_all(margin)
-	b.content_margin_left = pad_x if pad_x >= 0 else margin
-	b.content_margin_right = b.content_margin_left
-	b.content_margin_top = pad_y if pad_y >= 0 else margin
-	b.content_margin_bottom = b.content_margin_top
-	if tile:
-		b.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
-		b.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
-	_cache[k] = b
-	return b
-
-static func focus_box() -> StyleBoxFlat:
-	var f := StyleBoxFlat.new()
-	f.draw_center = false; f.border_color = AMBER; f.set_border_width_all(3); f.set_corner_radius_all(7)
-	f.set_expand_margin_all(2)
-	return f
+static func font(weight := 500) -> Font: return _load("res://ui/art/fonts/saira_condensed_%d.woff2" % weight)
+static func serif() -> Font: return _load("res://ui/art/fonts/eb_garamond_500.woff2")
+## Small caps: capitals, spaced a little.
+static func caps_font() -> Font:
+	if not _cache.has("caps"):
+		var f := FontVariation.new(); f.base_font = font(600); f.spacing_glyph = 1; _cache["caps"] = f
+	return _cache["caps"]
 
 static func theme() -> Theme:
 	if _theme: return _theme
 	var t := Theme.new()
-	t.default_font = font(); t.default_font_size = 20
+	t.default_font = font(); t.default_font_size = 18
 	t.set_color(&"font_color", &"Label", CREAM)
-	t.set_constant(&"outline_size", &"Label", 0)
-	for s in [["normal", "btn"], ["hover", "btn_hover"], ["pressed", "btn_down"], ["hover_pressed", "btn_down"], ["disabled", "btn_off"]]:
-		t.set_stylebox(s[0], &"Button", box(s[1], 14, 18, 8))
-	t.set_stylebox(&"focus", &"Button", focus_box())
-	t.set_font(&"font", &"Button", font(true)); t.set_font_size(&"font_size", &"Button", 22)
-	for s in ["font_color", "font_focus_color"]: t.set_color(s, &"Button", CREAM)
-	t.set_color(&"font_hover_color", &"Button", Color.WHITE)
-	t.set_color(&"font_pressed_color", &"Button", AMBER); t.set_color(&"font_hover_pressed_color", &"Button", AMBER)
-	t.set_color(&"font_disabled_color", &"Button", Color(DIM, 0.5))
-	t.set_color(&"icon_normal_color", &"Button", CREAM); t.set_color(&"icon_pressed_color", &"Button", AMBER)
-	t.set_color(&"icon_focus_color", &"Button", CREAM); t.set_color(&"icon_hover_pressed_color", &"Button", AMBER)
-	t.set_color(&"icon_disabled_color", &"Button", Color(DIM, 0.4))
-	t.set_constant(&"icon_max_width", &"Button", 30); t.set_constant(&"h_separation", &"Button", 10)
-	t.set_constant(&"outline_size", &"Button", 0)
-	for c in [&"VBoxContainer", &"HBoxContainer"]: t.set_constant(&"separation", c, 6)
+	for s in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]: t.set_stylebox(s, &"Button", StyleBoxEmpty.new())
+	for c in [&"VBoxContainer", &"HBoxContainer"]: t.set_constant(&"separation", c, 8)
 	_theme = t
 	return t
 
-static func label(text: String, size := 20, color := CREAM, bold := false) -> Label:
+static func label(s: String, size := 18, color := CREAM, weight := 500) -> Label:
 	var l := Label.new()
-	l.text = text; l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.add_theme_font_size_override(&"font_size", size)
-	l.add_theme_color_override(&"font_color", color)
-	if bold: l.add_theme_font_override(&"font", font(true))
+	l.text = s; l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_size_override(&"font_size", size); l.add_theme_color_override(&"font_color", color)
+	if weight != 500: l.add_theme_font_override(&"font", font(weight))
+	return l
+static func caps_label(s: String, color := DIM, size := 16) -> Label:
+	var l := label(s.to_upper(), size, color); l.add_theme_font_override(&"font", caps_font())
+	return l
+static func title(s: String, size := 40) -> Label:
+	var l := label(s, size); l.add_theme_font_override(&"font", serif())
 	return l
 
-static func button(text: String, id: StringName, cb: Callable) -> Button:
-	var b := Button.new()
-	b.text = text
-	if id != &"": b.icon = icon(id)
-	b.pressed.connect(func() -> void: sfx(&"click"))
-	b.pressed.connect(cb)
-	return b
+# ---- drawing
+static func hline(ci: CanvasItem, x: float, y: float, w: float, c := LINE) -> void: ci.draw_rect(Rect2(x, y, w, hair), c)
+static func vline(ci: CanvasItem, x: float, y: float, h: float, c := LINE) -> void: ci.draw_rect(Rect2(x, y, hair, h), c)
+static func frame(ci: CanvasItem, r: Rect2, c := LINE) -> void:
+	hline(ci, r.position.x, r.position.y, r.size.x, c); hline(ci, r.position.x, r.end.y - hair, r.size.x, c)
+	vline(ci, r.position.x, r.position.y + hair, r.size.y - hair * 2, c); vline(ci, r.end.x - hair, r.position.y + hair, r.size.y - hair * 2, c)
+## Short bright strokes at the four corners.
+static func ticks(ci: CanvasItem, r: Rect2, c := LINE_HI, n := 7.0) -> void:
+	for x: float in [r.position.x, r.end.x - n]:
+		hline(ci, x, r.position.y, n, c); hline(ci, x, r.end.y - hair, n, c)
+	for x: float in [r.position.x, r.end.x - hair]:
+		vline(ci, x, r.position.y, n, c); vline(ci, x, r.end.y - n, n, c)
+static func panel(ci: CanvasItem, r: Rect2, fill := GLASS, marks := true) -> void:
+	ci.draw_rect(r, fill); ci.draw_texture_rect(tex("grain"), r, true, Color(1, 1, 1, 0.35)); frame(ci, r)
+	if marks: ticks(ci, r)
+static func shade(ci: CanvasItem, r: Rect2, a := 0.5) -> void: ci.draw_texture_rect(tex("shade"), r, false, Color(1, 1, 1, a))
 
-## Tiled painted steel, with or without the steel edge and rivets.
-static func metal(ci: CanvasItem, r: Rect2, dark := false, frame := true, rivets := true) -> void:
-	var rid := r.grow(-3) if frame else r
-	ci.draw_texture_rect(tex("steel_dark" if dark else "steel_olive"), rid, true)
-	if not frame: return
-	ci.draw_style_box(box("frame", 28), r)
-	if rivets:
-		for p in [r.position + Vector2(25, 25), Vector2(r.end.x - 25, r.position.y + 25), Vector2(r.position.x + 25, r.end.y - 25), r.end - Vector2(25, 25)]: rivet(ci, p)
+## Dark at one edge, clear at the other. side: SIDE_TOP, SIDE_LEFT or SIDE_BOTTOM is the dark edge.
+static func gradient(ci: CanvasItem, r: Rect2, a: float, side := SIDE_TOP) -> void:
+	var d := Color(0.02, 0.025, 0.015, a); var n := Color(0.02, 0.025, 0.015, 0); var steps := 6
+	for i in steps:                                   # eased, so no hard edge shows
+		var t0 := i / float(steps); var t1 := (i + 1) / float(steps); var c0 := d.lerp(n, smoothstep(0, 1, t0)); var c1 := d.lerp(n, smoothstep(0, 1, t1)); var q: PackedVector2Array
+		if side == SIDE_LEFT: q = [r.position + Vector2(r.size.x * t0, 0), r.position + Vector2(r.size.x * t1, 0), r.position + Vector2(r.size.x * t1, r.size.y), r.position + Vector2(r.size.x * t0, r.size.y)]
+		else:
+			var y0 := r.position.y + r.size.y * (t0 if side == SIDE_TOP else 1.0 - t0); var y1 := r.position.y + r.size.y * (t1 if side == SIDE_TOP else 1.0 - t1)
+			q = [Vector2(r.position.x, y0), Vector2(r.position.x, y1), Vector2(r.end.x, y1), Vector2(r.end.x, y0)]
+		ci.draw_polygon(q, PackedColorArray([c0, c1, c1, c0]))
 
-static func rivet(ci: CanvasItem, p: Vector2, s := 13.0) -> void:
-	ci.draw_texture_rect(tex("rivet"), Rect2(p - Vector2(s, s) * 0.5, Vector2(s, s)), false)
+static func draw_icon(ci: CanvasItem, id: StringName, center: Vector2, size := 24.0, c := CREAM) -> void:
+	var t := icon(id)
+	if t: ci.draw_texture_rect(t, Rect2(center - Vector2(size, size) * 0.5, Vector2(size, size)), false, c)
+static func picture(ci: CanvasItem, t: Texture2D, r: Rect2, c := Color.WHITE) -> void:
+	if t: ci.draw_texture_rect(t, r, false, c)
+## Draws a picture inside a box without stretching it. align: 0 left, 1 centre, 2 right
+static func picture_fit(ci: CanvasItem, t: Texture2D, r: Rect2, c := Color.WHITE, align := 1) -> void:
+	if t == null: return
+	var s := t.get_size(); var k := minf(r.size.x / s.x, r.size.y / s.y); var z := s * k
+	ci.draw_texture_rect(t, Rect2(r.position + Vector2((r.size.x - z.x) * 0.5 * align, (r.size.y - z.y) * 0.5), z), false, c)
 
-static func lamp(ci: CanvasItem, p: Vector2, id: String, s := 18.0) -> void:
-	if id != "off":
-		var c: Color = {"amber": AMBER, "green": GOOD, "red": BAD}[id]
-		ci.draw_texture_rect(tex("glow"), Rect2(p - Vector2(s, s) * 1.2, Vector2(s, s) * 2.4), false, Color(c, 0.4))
-	ci.draw_texture_rect(tex("lamp_" + id), Rect2(p - Vector2(s, s) * 0.5, Vector2(s, s)), false)
-
-static func inset(ci: CanvasItem, r: Rect2) -> void: ci.draw_style_box(box("inset", 16), r)
-
-static func draw_icon(ci: CanvasItem, id: StringName, center: Vector2, size: float, c := CREAM) -> void:
-	ci.draw_texture_rect(icon(id), Rect2(center - Vector2(size, size) * 0.5, Vector2(size, size)), false, c)
-
-## Text with its middle at y. align: 0 left, 1 centre, 2 right of x.
-static func text(ci: CanvasItem, s: String, x: float, y: float, size: int, c := CREAM, align := 0, bold := false, shadow := false) -> float:
-	var f := font(bold)
+## Text with its middle at y. align: 0 left, 1 centre, 2 right of x. Returns the width.
+static func text(ci: CanvasItem, s: String, x: float, y: float, size: int, c := CREAM, align := 0, weight := 500, shadow := false, f: Font = null) -> float:
+	if f == null: f = font(weight)
 	var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var p := Vector2(x - w * 0.5 * align, y + (f.get_ascent(size) - f.get_descent(size)) * 0.5)
-	if shadow: ci.draw_string_outline(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 5, Color(0, 0, 0, 0.55 * c.a))
+	if shadow: ci.draw_string_outline(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 5, Color(0, 0, 0, 0.6 * c.a))
 	ci.draw_string(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, c)
 	return w
+static func caps(ci: CanvasItem, s: String, x: float, y: float, c := DIM, align := 0, size := 16, shadow := false) -> float:
+	return text(ci, s.to_upper(), x, y, size, c, align, 600, shadow, caps_font())
+## Numbers keep their columns: every digit gets the same width.
+static func number(ci: CanvasItem, s: String, x: float, y: float, size: int, c := CREAM, align := 0, weight := 500, shadow := false) -> float:
+	var f := font(weight); var d := 0.0
+	for i in 10: d = maxf(d, f.get_string_size(str(i), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
+	var w := 0.0
+	for ch in s: w += d if ch.is_valid_int() else f.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var at := x - w * 0.5 * align
+	for ch in s:
+		var cw := d if ch.is_valid_int() else f.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		text(ci, ch, at + cw * 0.5, y, size, c, 1, weight, shadow); at += cw
+	return w
 
-static func emblem(ci: CanvasItem, side: int, center: Vector2, s: float) -> void:
+static func emblem(ci: CanvasItem, side: int, center: Vector2, s: float, c := CREAM) -> void:
 	if side == Defs.US:
-		draw_icon(ci, &"star", center, s, Color("f2ecd8"))
+		var p := PackedVector2Array()
+		for i in 10: p.append(center + Vector2.from_angle(-PI / 2 + TAU * i / 10.0) * s * (0.5 if i % 2 == 0 else 0.191))
+		ci.draw_colored_polygon(p, c)
 		return
-	for k in [[0.5, 0.36, Color("f2ecd8")], [0.5, 0.2, Color("15140f")]]:
-		var a: float = k[0] * s; var b: float = k[1] * s * 0.5
-		ci.draw_rect(Rect2(center - Vector2(a, b), Vector2(a, b) * 2.0), k[2])
-		ci.draw_rect(Rect2(center - Vector2(b, a), Vector2(b, a) * 2.0), k[2])
+	# Balkenkreuz: black bars with a light edge along their sides, open at the ends
+	var a := 0.5 * s; var b := 0.21 * s; var i := 0.115 * s
+	for w: Array in [[b, c], [i, Color("15150f")]]:
+		ci.draw_rect(Rect2(center - Vector2(a, w[0]), Vector2(a, w[0]) * 2), w[1]); ci.draw_rect(Rect2(center - Vector2(w[0], a), Vector2(w[0], a) * 2), w[1])
 
-static func side_color(side: int) -> Color: return Defs.SIDE_COLOR[side] if side == 0 or side == 1 else Color("d8d2b4")
+static func side_color(side: int) -> Color: return TEAM[side] if side == 0 or side == 1 else Color("c9c3ae")
+static func health_color(f: float) -> Color: return GOOD if f > 0.6 else (BRASS if f > 0.3 else BAD)
 
 static func clock(t: float) -> String:
 	var s := maxi(0, ceili(t))
 	return "%d:%02d" % [s / 60, s % 60]
 
+static func fade_in(c: CanvasItem) -> void:
+	c.modulate.a = 0.0
+	if c.is_inside_tree(): c.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).tween_property(c, ^"modulate:a", 1.0, FADE)
+
 static func node(path: String) -> Node:
 	var t := Engine.get_main_loop() as SceneTree
 	return t.root.get_node_or_null(path) if t else null
-
 static func sfx(id: StringName) -> void:
 	var s := node("Sfx")
 	if s and s.has_method(&"ui"): s.call(&"ui", SOUND.get(id, id))
+static func state() -> Match.SideState: return Match.sides[Match.player_side] if Match.sides.size() == 2 else null
 
-static func state() -> Match.SideState:
-	return Match.sides[Match.player_side] if Match.sides.size() == 2 else null
+## Key name for an action, or a fallback while the action does not exist yet.
+static func key(action: StringName, normal := "") -> String:
+	if not Settings.binds.has(action): return normal
+	return {"Left mouse": "LMB", "Right mouse": "RMB", "Middle mouse": "MMB", "Escape": "Esc"}.get(Settings.bind_text(action), Settings.bind_text(action))
 
-## Settings the UI adds on its own. Kept in the same file as all others.
+## Settings the UI needs even if core does not list them yet. Kept in the same file as all others.
 static func setup_settings() -> void:
-	if Settings.v.has(&"ads_dot"): return
-	var c := ConfigFile.new(); c.load(Settings.PATH)
-	Settings.v[&"ads_dot"] = c.get_value("settings", &"ads_dot", false)
+	var c: ConfigFile = null
+	for k: StringName in [&"ads_reticle", &"reticle_scale"]:
+		if Settings.v.has(k): continue
+		if c == null: c = ConfigFile.new(); c.load(Settings.PATH)
+		Settings.v[k] = c.get_value("settings", k, true if k == &"ads_reticle" else 1.0)

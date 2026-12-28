@@ -33,12 +33,12 @@ func _ready() -> void:
 	sidebar = Sidebar.new(); root.add_child(sidebar)
 	points = PointBar.new(); root.add_child(points)
 	units = UnitPanel.new(); root.add_child(units)
-	_alert = _line(26, UiKit.AMBER); _hint = _line(22, UiKit.CREAM)
+	_alert = _line(20, UiKit.CREAM); _hint = _line(18, UiKit.CREAM)
 	radio = RadioPanel.new(); root.add_child(radio)
 	hq = HqMenu.new(); hq.radio = radio; root.add_child(hq); hq.opened.connect(func(_on: bool) -> void: _update_block())
 	end = EndScreen.new(); root.add_child(end)
 	pause = PauseMenu.new(); root.add_child(pause)
-	_fps = UiKit.label("", 18, UiKit.GOOD, true); _fps.position = Vector2(8, 4); root.add_child(_fps)
+	_fps = UiKit.label("", 16, UiKit.DIM); _fps.position = Vector2(8, 4); root.add_child(_fps)
 	pause.resumed.connect(set_paused.bind(false)); pause.menu_pressed.connect(_to_menu)
 	end.menu_pressed.connect(_to_menu); end.again_pressed.connect(func() -> void: end.visible = false; _update_block(); restart.emit())
 	root.move_child(radio, hq.get_index())
@@ -55,17 +55,17 @@ func _ready() -> void:
 	_layout(); show_mode(mode)
 
 func _line(fs: int, c: Color) -> Label:
-	var l := UiKit.label("", fs, c, true); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_constant_override(&"outline_size", 7); l.add_theme_color_override(&"font_outline_color", Color(0, 0, 0, 0.6)); root.add_child(l)
+	var l := UiKit.label("", fs, c); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_override(&"font", UiKit.font(600)); l.add_theme_constant_override(&"outline_size", 5); l.add_theme_color_override(&"font_outline_color", Color(0, 0, 0, 0.6)); root.add_child(l)
 	return l
 
 func _layout() -> void:
 	var s := root.size; var cmd := mode == &"command"; var w := s.x - (Sidebar.WIDTH if cmd else 0.0)
-	points.position = Vector2((w - points.size.x) * 0.5, 10)
-	radio.position = Vector2(20, 84)
-	units.position = Vector2(20, s.y - units.size.y - 16)
-	_alert.position = Vector2(w * 0.5 - 350, 82 if cmd else 176); _alert.size = Vector2(700, 36)
-	_hint.position = Vector2(w * 0.5 - 350, s.y - 168); _hint.size = Vector2(700, 32)
+	UiKit.fit(root); points.position = Vector2((w - points.size.x) * 0.5, 8)
+	radio.position = Vector2(24, 24)
+	units.position = Vector2(24, s.y - units.size.y - 24)
+	_alert.position = Vector2(w * 0.5 - 350, 72 if cmd else 152); _alert.size = Vector2(700, 32)
+	_hint.position = Vector2(w * 0.5 - 350, s.y - 176); _hint.size = Vector2(700, 32)
 
 ## Connects the command view: minimap, selection panel and the free part of the screen.
 func bind_command(cv: CommandView) -> void:
@@ -77,11 +77,14 @@ func show_mode(m: StringName) -> void:
 	mode = m
 	if m == &"menu": hq.close(); radio.clear(); end.visible = false; pause.visible = false; get_tree().paused = false
 	sidebar.visible = m == &"command"; units.visible = m == &"command"; soldier_hud.visible = m == &"soldier"
-	hq.dim = 0.68 if m == &"command" else 0.4
+	hq.dim = 0.7 if m == &"command" else 0.45
+	points.backing = 0.5 if m == &"command" else 0.0; points.queue_redraw()
 	points.visible = m != &"menu"; radio.process_mode = Node.PROCESS_MODE_DISABLED if m == &"menu" else Node.PROCESS_MODE_PAUSABLE
 	if m == &"soldier": soldier_hud.clear()
 	if m == &"menu": _alert.text = ""; _hint.text = ""
 	_layout(); _update_block()
+	if m == &"command": UiKit.fade_in(sidebar)
+	elif m == &"soldier": UiKit.fade_in(soldier_hud)
 
 func alert(t: String) -> void: _alert.text = t; _alert_left = 3.5; UiKit.sfx(&"alert")
 ## Short tip near the bottom of the screen, for example "Press Space to climb".

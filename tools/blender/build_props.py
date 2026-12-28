@@ -4,16 +4,19 @@ Materials are names only; tools/fix_imports.py links them to assets/textures/mat
 import bpy, math, random, sys, os
 from mathutils import Vector as V, Matrix as M
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'assets/props')
-TILE = dict(stone=2.5, brick=2.4, plaster=3, slate=3, tile=2.7, planks=2, wood=2, shutter=1.6, bark=1.2, canvas=2.5, canvas_us=2.5, canvas_de=2.5, rust=2, straw=1.8, dirt=3, trim=3, cobble=3)
+TILE = dict(stone=2.5, brick=2.4, plaster=3, slate=3, tile=2.7, planks=2, wood=2, shutter=1.6, bark=1.2, canvas=2.5, canvas_us=2.5, canvas_de=2.5, rust=2, straw=1.8, dirt=3, trim=2.2, ashlar=2.2, dress=2.2, frame=2.2, plaster_in=3, door=2, door_b=2, glass=1.1, cobble=3)
 # tinted variants share one texture and one material (fewer draw calls); the tint goes into vertex colour
-ALIAS = dict(trim=('plaster', (1, 1, .96)), cream=('plaster', (.99, .97, .90)), concrete=('plaster', (.76, .79, .77)), wood=('planks', (.80, .70, .58)), charred=('planks', (.19, .17, .16)), shutter=('planks', (.45, .84, .80)), shutter_b=('planks', (.86, .42, .29)),
-    paint_olive=('paint', (.60, .64, .38)), paint_grey=('paint', (.60, .66, .67)), paint_blue=('paint', (.30, .60, .98)), paint_orange=('paint', (1, .42, .17)), paint_red=('paint', (.92, .27, .18)), metal=('paint', (.42, .43, .44)), rubber=('paint', (.22, .22, .22)))
+ALIAS = dict(dress=('ashlar', (1, 1, 1)), frame=('ashlar', (.86, .86, .82)), plaster_in=('plaster', (.97, .96, .93)), door=('planks', (.55, .62, .56)), door_b=('planks', (.66, .48, .40)), iron=('paint', (.24, .24, .25)), zinc=('paint', (.60, .60, .57)), trim=('ashlar', (.96, .95, .90)), cream=('ashlar', (1, .98, .90)), concrete=('plaster', (.76, .79, .77)), wood=('planks', (.80, .70, .58)), charred=('planks', (.19, .17, .16)), shutter=('planks', (.74, .83, .74)), shutter_b=('planks', (.78, .55, .47)),
+    paint_olive=('paint', (.55, .58, .38)), paint_grey=('paint', (.60, .66, .67)), paint_blue=('paint', (.30, .60, .98)), paint_orange=('paint', (1, .42, .17)), paint_red=('paint', (.70, .26, .19)), metal=('paint', (.42, .43, .44)), rubber=('paint', (.22, .22, .22)))
 LIN = lambda c: tuple(x/12.92 if x <= .04045 else ((x+.055)/1.055)**2.4 for x in c)
 pi = math.pi
 def mt(p=(0, 0, 0), yaw=0, tx=0, tz=0): return M.Translation(V(p))@M.Rotation(yaw, 4, 'Y')@M.Rotation(tx, 4, 'X')@M.Rotation(tz, 4, 'Z')
 class B:
     """collects polygons of one mesh"""
-    def __init__(s): s.v = []; s.f = []; s.uv = []; s.m = []; s.c = []; s.n = []; s.mats = []
+    def __init__(s): s.pid = []; s.np = 0; s.v = []; s.f = []; s.uv = []; s.m = []; s.c = []; s.n = []; s.mats = []
+    def part(s): s.np += 1       # starts a new part, see buildings.check
+    def absorb(s, o, m):
+        k = s.np+1; ids = list(o.pid); s.merge(o, m); s.pid[-len(ids):] = [k+i for i in ids]; s.np = k+o.np
     def poly(s, mat, pts, uv=None, col=None, nrm=None, off=(0, 0)):
         pts = [V(p) for p in pts]; n = (pts[1]-pts[0]).cross(pts[2]-pts[0])
         if n.length < 1e-9: n = (pts[2]-pts[0]).cross(pts[-1]-pts[0])
@@ -21,7 +24,7 @@ class B:
         if uv is None:
             t = TILE.get(mat, 2); u = V((0, 1, 0)).cross(n); u = V((1, 0, 0)) if u.length < .05 else u.normalized(); w = n.cross(u); uv = [(p.dot(u)/t+off[0], p.dot(w)/t+off[1]) for p in pts]
         if mat not in s.mats: s.mats.append(mat)
-        k = len(s.v); s.v += pts; s.f.append(list(range(k, k+len(pts)))); s.uv += uv; s.m.append(s.mats.index(mat)); s.c += col or [None]*len(pts); s.n += nrm or [n]*len(pts)
+        s.pid.append(s.np); k = len(s.v); s.v += pts; s.f.append(list(range(k, k+len(pts)))); s.uv += uv; s.m.append(s.mats.index(mat)); s.c += col or [None]*len(pts); s.n += nrm or [n]*len(pts)
     def box(s, mat, c, sz, m=None, uv01=False, skip='', col=None):
         """axis box, centre c, size sz, extra matrix m; skip: faces not made, of -x+x-y+y-z+z as letters xXyYzZ"""
         x, y, z = [q/2 for q in sz]; T = (m or M()); c = V(c); P = lambda a, b, d: T@(c+V((a*x, b*y, d*z)))
@@ -581,6 +584,8 @@ def hedge_a():
             card(b, 'hedge', p, d+V((r.gauss(0, .3), 0, r.gauss(0, .2)+(.5 if d.z > 0 else -.5)*max(0, d.y))), s, r, V((x, .7, 0)), (.58+.44*min(1, max(0, p.y)/2.1))*r.uniform(.88, 1.12))
         objs['LOD%d' % lod] = b
     objs['c-convcolonly'] = cbox((0, .85, 0), (2.75, 2.1, 1.05)); export('hedge_a', objs)
+def tube5(b, mat, a, c, r): b.part(); b.tube(mat, a, c, r, None, 6)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import buildings; buildings.register(globals()); import foliage; foliage.register(globals())
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True); bpy.ops.wm.read_factory_settings(use_empty=True)
     for n in (sys.argv[1:] or P): P[n]()

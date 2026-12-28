@@ -4,10 +4,11 @@ render_mode cull_disabled, specular_disabled, diffuse_lambert_wrap;
 uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float wind = 1.0;
 varying float leaf;
+varying float solid;
 varying float tone;
 void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; vec3 o = MODEL_MATRIX[3].xyz;
-	leaf = (UV.x > 0.5 && UV.y > 0.5) ? 0.0 : 1.0;
+	solid = (UV.x > 0.5 && UV.y > 0.5) ? 1.0 : 0.0; leaf = (solid > 0.5 && UV.x < 0.75) ? 0.0 : 1.0;
 	tone = fract(sin(dot(floor(o.xz * 2.0), vec2(12.98, 78.23))) * 4375.85);
 	float s = leaf * wind * smoothstep(0.3, 5.0, VERTEX.y);
 	VERTEX.xz += vec2(sin(TIME * 1.3 + w.x * 0.35 + w.z * 0.2), cos(TIME * 1.1 + w.z * 0.4)) * 0.09 * s;
@@ -16,8 +17,8 @@ void vertex() {
 void fragment() {
 	vec4 c = texture(atlas, UV);
 	vec3 g = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
-	c.a *= mix(1.0, smoothstep(0.10, 0.26, abs(dot(g, normalize(VERTEX)))), leaf);   // hide cards seen edge-on, they look like stray blades
-	ALBEDO = c.rgb * COLOR.rgb * mix(vec3(0.86, 0.95, 0.82), vec3(1.14, 1.05, 0.96), tone);
+	c.a *= mix(1.0, smoothstep(0.10, 0.26, abs(dot(g, normalize(VERTEX)))), 1.0 - solid);   // hide cards seen edge-on, they look like stray blades
+	ALBEDO = c.rgb * COLOR.rgb * mix(vec3(1.22, 1.30, 1.18), vec3(1.52, 1.40, 1.26), tone);
 	float lod = max(length(dFdx(UV)), length(dFdy(UV))) * 1024.0;
 	ALPHA = c.a; ALPHA_SCISSOR_THRESHOLD = mix(0.5, 0.28, smoothstep(1.0, 8.0, lod));
 	ROUGHNESS = 0.9; BACKLIGHT = ALBEDO * 0.35 * leaf;

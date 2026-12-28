@@ -56,3 +56,5 @@ for k in range(9):
     a=r.randint(0,len(t)-SR);e=T(1);w[a:a+SR]+=f(nz(SR),30,170)*env(e,.05,.25)*2.2
 k=SR//2;w[:k]=w[:k]*np.linspace(0,1,k)+w[-k:]*np.linspace(1,0,k);save('ambience',w[:-k],.5)
 t=T(4);e=np.zeros(len(t));ph=np.cumsum(np.full(len(t),46.))/SR;e=(np.abs(2*(ph%1)-1)**5)*1.0+.5*(np.abs(2*((ph*1.5)%1)-1)**4);save('engine',f(e-e.mean(),30,900)+.15*f(nz(len(t)),200,900)*(ph%1),.5)
+gun('shot_pistol',1.1,.95,.95,.03,.2,8500)
+clicks('draw',[(.02,700,.5,.03),(.12,1700,.8,.012),(.2,2300,.5,.008)],.35,.32)

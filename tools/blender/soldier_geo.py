@@ -17,9 +17,9 @@ NS = 14
 # y, half width, front depth, back depth, roundness
 TORSO = {
 	'us': [(1.515, .07, .06, .075, 2), (1.492, .105, .075, .098, 2), (1.462, .165, .098, .122, 2.2), (1.40, .192, .122, .136, 2.4), (1.30, .194, .136, .138, 2.4), (1.18, .18, .134, .128, 2.3),
-		(1.06, .168, .126, .12, 2.2), (1.0, .166, .124, .12, 2.2), (.94, .183, .134, .136, 2.3), (.86, .206, .152, .158, 2.3), (.848, .185, .13, .136, 2.3), (.80, .10, .08, .09, 2)],
+		(1.06, .168, .126, .12, 2.2), (1.0, .166, .124, .12, 2.2), (.94, .183, .134, .136, 2.3), (.865, .204, .150, .156, 2.3), (.853, .185, .13, .136, 2.3), (.80, .10, .08, .09, 2)],
 	'de': [(1.515, .07, .06, .075, 2), (1.492, .105, .075, .098, 2), (1.462, .167, .098, .12, 2.2), (1.40, .192, .122, .134, 2.4), (1.30, .19, .134, .134, 2.4), (1.18, .172, .128, .122, 2.3),
-		(1.06, .158, .12, .114, 2.2), (1.0, .157, .118, .114, 2.2), (.93, .18, .134, .138, 2.3), (.815, .214, .166, .172, 2.3), (.808, .19, .135, .14, 2.3), (.79, .10, .08, .09, 2)]}
+		(1.06, .158, .12, .114, 2.2), (1.0, .157, .118, .114, 2.2), (.93, .18, .134, .138, 2.3), (.838, .208, .158, .164, 2.3), (.828, .19, .135, .14, 2.3), (.79, .10, .08, .09, 2)]}
 
 
 def _ring(y, hw, f, b, pw, n=NS):
@@ -52,6 +52,8 @@ def face_rot(n, tilt=0.):
 
 def torso_w(p):
 	y = p[1]
+	if y < .96 and y > .82 and abs(p[2]) > .02:  # the skirt of the jacket is carried along by the thighs
+		t = .62 * float(smooth(.955, .87, y)) * float(smooth(0, .055, abs(p[0]))); return {'Hips': 1 - t, 'UpperLeg.' + ('R' if p[0] > 0 else 'L'): t}
 	if y < 1.0: return {'Hips': 1}
 	if y < 1.10: t = (y - 1.0) / .10; return {'Hips': 1 - t, 'Spine': t}
 	if y < 1.26: t = float(smooth(1.10, 1.26, y)); return {'Spine': 1 - t, 'Chest': t}
@@ -122,8 +124,8 @@ def hands():
 			rs.append(ring(q, r, 4, d, pn, start=math.pi / 4, sx=wide)); q = q + d * l; r *= .88
 		rs.append(ring(q, r * .8, 4, d, pn, start=math.pi / 4, sx=wide))
 		return loft(reg, rs, cap1=True, mat='skin', dens=1.3)
-	out.append(digit(W(.062, .029, .002), ((.036, .4), (.032, 1.2)), .0145, False))  # trigger finger
-	out.append(digit(W(.062, -.0115, .002), ((.038, .55), (.033, 1.4)), .0145, False, 2.7, 'fingers'))  # three fingers, grooves painted
+	out.append(digit(W(.062, .0290, .002), ((.037, .30), (.033, 1.0)), .0125, False))  # trigger finger
+	for z, k, a in ((.0095, 1.08, .52), (-.0100, 1.0, .62), (-.0290, .84, .74)): out.append(digit(W(.062, z, .002), ((.037 * k, a), (.032 * k, a + .85)), .0125 if k > .9 else .0112, False))
 	out.append(digit(W(.012, .034, .006), ((.036, .25), (.034, .55)), .0145, True))
 	r = []
 	for p in out: r += lr(p, lambda s: 'Hand.' + s)
@@ -132,7 +134,7 @@ def hands():
 
 def legs(side):
 	us = side == 'us'
-	prof = [(.955, .080, .094, 0), (.865, .092, .098, 0), (.70, .088, .106, 0), (.56, .074, .11, -.006), (.50, .072, .11, -.008), (.44, .070, .11, -.002), (.37, .073, .11, .006)]
+	prof = [(.935, .046, .098, 0), (.865, .089, .098, 0), (.70, .088, .106, 0), (.56, .074, .11, -.006), (.50, .072, .11, -.008), (.44, .070, .11, -.002), (.37, .073, .11, .006)]
 	prof += [(.325, .073, .11, .01), (.31, .058, .11, .01)] if us else [(.355, .06, .11, .008)]
 	R = [ring((x, y, z), r, 9, (0, -1, 0), (-1, 0, .3), sx=1.06, sy=.98) for y, r, x, z in prof]
 	p = loft('leg', R, us=np.linspace(0, 1, 10), mat='trousers', dens=1.0); return lr(p, leg_w)
@@ -153,22 +155,22 @@ def feet():
 	p = loft('foot', R, cap0=True, cap1=True, mat='boot', dens=.95); return lr(p, lambda s: 'Foot.' + s)
 
 
-HT = np.radians([0, 13, 32, 60, 95, 138, 180, 222, 265, 300, 328, 347])
+_h = [0, 9, 20, 34, 53, 76, 104, 140]
+HT = np.radians(_h + [180] + [360 - a for a in _h[:0:-1]])
 
 
 def head():
-	rows = [(1.768, .028, .03, .045), (1.752, .056, .066, .078), (1.72, .0735, .089, .093), (1.694, .0765, .0955, .097), (1.668, .0755, .089, .097), (1.645, .0735, .0915, .091), (1.626, .071, .09, .082),
-		(1.606, .067, .0895, .073), (1.578, .056, .0855, .064), (1.558, .05, .062, .06), (1.525, .056, .05, .064), (1.46, .064, .055, .072)]
+	rows = [(1.768, .028, .030, .045), (1.748, .058, .070, .081), (1.720, .0735, .089, .093), (1.696, .0760, .0940, .097), (1.682, .0758, .0935, .098), (1.666, .0750, .0905, .097), (1.652, .0738, .0900, .094),
+		(1.639, .0722, .0890, .089), (1.627, .0705, .0880, .083), (1.606, .0660, .0865, .073), (1.577, .0545, .0800, .064), (1.558, .049, .058, .060), (1.525, .056, .050, .064), (1.46, .064, .055, .072)]
 	R = []
 	for y, hw, f, b in rows:
-		s, c = np.sin(HT), np.cos(HT); pw = 2.35 if y > 1.6 else 2.1
-		s, c = np.sign(s) * abs(s) ** (2 / pw), np.sign(c) * abs(c) ** (2 / pw)
-		R.append(np.stack([hw * s, np.full(12, y), np.where(c > 0, -c * f, -c * b) - .004], 1))
-	R = np.array(R)
-	for (i, j), d in {(5, 0): .027, (4, 0): .010, (6, 0): .012, (3, 0): -.001, (7, 0): .004, (8, 0): .004}.items(): R[i, j, 2] -= d
-	for j in (1, 11): R[4, j, 2] += .001; R[4, j, 0] *= .85; R[5, j, 0] *= .95; R[5, j, 2] -= .002
-	for j in (2, 10): R[4, j, 2] += .005; R[5, j, 2] -= .003
-	p = loft('head', R, cap0=True, us=np.linspace(0, 1, 13), size=(.42, .33), mat='skin', dens=1.45)
+		s, c = np.sin(HT), np.cos(HT); pw = 2.25 if y > 1.6 else 2.05
+		s, c = np.sign(s) * abs(s) ** (2 / pw), np.sign(c) * abs(c) ** (2 / pw); x = hw * s; z = np.where(c > 0, -c * f, -c * b) - .004; ax = abs(x); fr = c > .3
+		g = lambda cx, cy, sx, sy: np.exp(-((ax - cx) / sx) ** 2 - ((y - cy) / sy) ** 2)
+		nose = np.interp(y, [1.618, 1.627, 1.639, 1.652, 1.666, 1.682, 1.694], [0, .013, .0245, .0175, .0105, .004, 0]) * np.exp(-(ax / np.interp(y, [1.627, 1.639, 1.666], [.0135, .0120, .0085])) ** 2)
+		dz = nose - .0070 * g(.031, 1.666, .015, .010) + .0038 * g(.022, 1.683, .024, .008) + .0035 * g(.046, 1.650, .014, .012) + .0045 * g(0, 1.605, .020, .009) + .0075 * g(0, 1.575, .020, .012) - .002 * g(.034, 1.612, .012, .012)
+		z = z - np.where(fr, dz, 0); R.append(np.stack([x, np.full(len(HT), y), z], 1))
+	p = loft('head', np.array(R), cap0=True, us=np.linspace(0, 1, 17), size=(.44, .33), mat='skin', dens=1.75)
 	e = box('ear', (.079, 1.658, .008), (.030, .052, .012), rotm('y', math.radians(-66)), taper=(.65, .8), mat='skin', dens=1.3); e.hard = False
 	return [skin(p, neck_w), skin(e, 'Head'), skin(e.mirror(), 'Head')]
 
@@ -186,8 +188,8 @@ def helmet_pts(side, th, fr):
 
 
 def helmet(side, reg='helmet'):
-	n = 16
-	pr = [(.004, 0, 0), (.38, .05, 0), (.70, .20, 0), (.91, .45, 0), (.99, .76, 0), (1.0, 1, 1)] if side == 'us' else [(.004, 0, 0), (.38, .075, 0), (.68, .27, 0), (.9, .6, 0), (.985, 1.0, 0), (1., 1, 1)]
+	n = 22
+	pr = [(.004, 0, 0), (.34, .045, 0), (.62, .155, 0), (.83, .325, 0), (.955, .56, 0), (.997, .80, 0), (1.0, 1, 1)] if side == 'us' else [(.004, 0, 0), (.34, .06, 0), (.62, .215, 0), (.83, .44, 0), (.955, .74, 0), (.992, 1.0, 0), (1., 1, 1)]
 	T = np.linspace(0, 2 * np.pi, n, endpoint=False)
 	R = [[helmet_pts(side, t, f) for t in T] for f in pr]
 	p = loft(reg, R, us=np.linspace(0, 1, n + 1), size=(.86, .24), mat='helmet', dens=1.1)
@@ -220,6 +222,34 @@ def strap(side, reg, mat, w, x0=.085, x1=.095, xb=.085, yb=1.38, s=1):
 def belt(side, mat):
 	n = 14; f = lambda y, o: np.array([surf(side, d, y, o)[0] for d in np.linspace(0, 360, n, endpoint=False)]); h = .028 if side == 'us' else .023
 	return [skin(loft('belt', [f(1.0 + h, .010), f(1.0 - h, .010)], us=np.linspace(0, 1, n + 1), mat=mat), 'Hips')]
+
+
+def bent(side, reg, deg, y, s, mat, off=0., taper=(.92, .94), bone='Hips', dens=1., nx=2, lean=0.):
+	"""Box wrapped round the body so its back lies on the cloth, unwrapped like box(). s = (width, height, depth)."""
+	w, h, d = s; hw = w / 2; TH = np.radians(np.linspace(-70, 70, 57)) + math.radians(deg); P = np.array([surf(side, math.degrees(t), y)[0] for t in TH]); L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]); L -= L[28]
+	def at(x, yy, o):  # x to the soldier's right of the centre
+		a = math.degrees(np.interp(x + lean * (yy - y), L, TH)); q, n = surf(side, a, float(np.clip(yy, .87, 1.45))); q = q.copy(); q[1] = yy; return q + n * (o + off)
+	W, H = w + 2 * d, h + 2 * d; U = lambda x: (d + hw - x) / W; Vv = lambda yy: (d + h / 2 - (yy - y)) / H; V, F, uv = [], [], []
+	xs = np.linspace(-hw, hw, nx + 1); tx, ty = taper; yt, yb = y + h / 2, y - h / 2; ft, fb = y + h / 2 * ty, y - h / 2 * ty
+	def quad(ps, us, out):
+		i = len(V); V.extend(ps); uv.extend(us); f = [(i, i + 1, i + 2), (i, i + 2, i + 3)]; n = np.cross(ps[1] - ps[0], ps[2] - ps[0]); F.extend(f if n @ out > 0 else [t[::-1] for t in f])
+	_, no = surf(side, deg, y); up = A(0, 1, 0)
+	for a, b in zip(xs, xs[1:]):
+		quad([at(a * tx, ft, d), at(b * tx, ft, d), at(b * tx, fb, d), at(a * tx, fb, d)], [(U(a), Vv(yt)), (U(b), Vv(yt)), (U(b), Vv(yb)), (U(a), Vv(yb))], no)
+		quad([at(a, yt, -.004), at(b, yt, -.004), at(b * tx, ft, d), at(a * tx, ft, d)], [(U(a), 0), (U(b), 0), (U(b), Vv(yt)), (U(a), Vv(yt))], up)
+		quad([at(a, yb, -.004), at(b, yb, -.004), at(b * tx, fb, d), at(a * tx, fb, d)], [(U(a), 1), (U(b), 1), (U(b), Vv(yb)), (U(a), Vv(yb))], -up)
+	for x, u, sg in ((-hw, 1, -1), (hw, 0, 1)):
+		ps = [at(x, yt, -.004), at(x * tx, ft, d), at(x * tx, fb, d), at(x, yb, -.004)]; quad(ps, [(u, Vv(yt)), (U(x), Vv(yt)), (U(x), Vv(yb)), (u, Vv(yb))], at(x + sg * .01, y, 0) - at(x, y, 0))
+	p = Part(reg, np.array(V), np.array(F), uv, (W, H), dens, mat, True); p.depth = d; return skin(p, bone)
+
+
+def bagstrap(side, s, x_end=.165, y_end=1.03, off=.014):
+	"""Carrying strap from a bag on the hip (s = 1 right, -1 left) across the chest over the other shoulder and down the back."""
+	pts = []
+	for t in np.linspace(0, 1, 6): x, y = np.interp(t, [0, 1], [x_end, -.088]), np.interp(t, [0, 1], [y_end, 1.452]); p, n = surf_x(side, abs(x), y, 1, off); m = A(math.copysign(1, x) if x else 1, 1, 1); pts.append((p * m, (n + A(0, .2 if y > 1.4 else 0, 0)) * m))
+	pts += [(A(-.092, 1.506, -.028), A(-.25, 1, -.45)), (A(-.090, 1.509, .045), A(-.25, 1, .4))]
+	for t in np.linspace(0, 1, 5): x, y = np.interp(t, [0, 1], [-.086, x_end]), np.interp(t, [0, 1], [1.452, y_end]); p, n = surf_x(side, abs(x), y, 0, off - .003); m = A(math.copysign(1, x) if x else 1, 1, 1); pts.append((p * m, (n + A(0, .2 if y > 1.4 else 0, 0)) * m))
+	return ribbon('sling', [(p * [s, 1, 1], n * [s, 1, 1]) for p, n in pts], .028, 'web' if side == 'us' else 'leather', torso_w)
 
 
 def onbelt(side, reg, deg, y, s, mat, off=0., tilt=0., taper=(.9, .92), bone='Hips', dens=1., roll=0., **k):
@@ -271,7 +301,8 @@ def armband():
 def soldier(side, role):
 	us = side == 'us'; P = torso(side) + collar(side) + arms(side) + hands() + legs(side) + shins(side) + feet() + head()
 	P += helmet(side, {'medic': 'helmet_med', 'sniper': 'helmet_snp'}.get(role, 'helmet')); rnd = np.random.RandomState(3)
-	web = 'web' if us else 'leather'; P += belt(side, web); ob = lambda *a, **k: P.append(onbelt(side, *a, **k))
+	web = 'web' if us else 'leather'; P += belt(side, web); ob = lambda *a, **k: P.append(onbelt(side, *a, **k)); be = lambda *a, **k: P.append(bent(side, *a, **k))
+	be('holster', 94, .905, (.078, .165, .036), 'leather', nx=2, taper=(.86, .93), dens=1.15, lean=.10)
 	if us:
 		for s in (1, -1): P += strap(side, 'strap', 'web', .044, x0=.085, xb=.09, yb=1.38, s=s)
 		P.append(rbox_loft('pack', [(.185, .110, .038, -.005), (.16, .126, .054, 0), (-.14, .126, .055, 0), (-.17, .108, .038, -.005)], (0, 1.235, .19), mat='canvas', dens=1.12))
@@ -280,26 +311,26 @@ def soldier(side, role):
 		for q in slab('shovel', [(-.075, .055), (-.075, -.03), (-.04, -.08), (0, -.1), (.04, -.08), (.075, -.03), (.075, .055)], .006, 0, mat='odpaint', dens=.9, share=False, sides=(1, 0)):
 			q.V = q.V @ rotm('y', -math.pi / 2).T + A(0, 1.17, .262); P.append(skin(q, 'Chest'))
 		P.append(skin(tube('handle', (0, 1.23, .266), (0, .95, .245), .0125, n=5, caps=(False, True), mat='wood'), 'Chest'))
-		P += canteen(side, 140, .915, .008, 'canvas')
+		P += canteen(side, 163, .915, -.006, 'canvas')
 		ob('bayonet', 262, .90, (.036, .26, .022), 'blackmetal', taper=(.8, .96), roll=.08)
 	else:
 		for s in (1, -1): P += strap(side, 'strap', 'leather', .03, x0=.075, x1=.09, xb=.012, yb=1.06, s=s)
 		P.append(roll('roll', 1.37, .195, .058, .35, 'splinter'))
 		P.append(rbox_loft('messkit', [(.09, .05, .03, 0), (.078, .069, .045, 0), (-.088, .062, .040, 0)], (0, 1.225, .178), mat='greypaint'))
-		P.append(rbox_loft('bread', [(.10, .118, .024, 0), (.07, .127, .038, 0), (-.105, .120, .034, .002)], (.095, .90, .168), rotm('y', .42), mat='canvas', bone='Hips'))
-		P += canteen(side, 143, .895, .072, 'wool', h=.17, w=.056, d=.036)
-		q = tube('gascan', (0, -.13, 0), (0, .13, 0), .055, n=10, mat='greypaint'); q.V = q.V @ rotm('z', 1.12).T @ rotm('y', -.35).T + A(-.115, .945, .205); P.append(skin(q, 'Hips'))
+		be('bread', 151, .905, (.20, .19, .05), 'canvas', nx=3)
+		P += canteen(side, 151, .895, .044, 'wool', h=.17, w=.056, d=.036)
+		q = tube('gascan', (0, -.13, 0), (0, .13, 0), .055, n=10, mat='greypaint'); q.V = q.V @ rotm('z', 1.12).T @ rotm('y', -.35).T + A(-.098, .945, .186); P.append(skin(q, 'Hips'))
 		ob('bayonet', 268, .88, (.034, .27, .024), 'blackmetal', taper=(.8, .96), roll=.06)
 	if role in ('rifleman', 'sniper', 'grenadier'):
 		if us:
-			for a in (28, 55, 84, -28, -55, -84)[::2 if role == 'grenadier' else 1]: ob('pouch', a, .988, (.064, .08, .028), 'web')
+			for a in (27, 51, -27, -51, -75)[::2 if role == 'grenadier' else 1]: be('pouch', a, .988, (.060, .08, .028), 'web', nx=1)
 		else:
-			for a in ((38, 55) if role == 'grenadier' else (24, 41, 58, -24, -41, -58)): ob('pouch', a, .985, (.04, .08, .034), 'leather')
+			for a in ((38, 55) if role == 'grenadier' else (24, 41, 58, -24, -41, -58)): be('pouch', a, .985, (.04, .08, .034), 'leather', nx=1)
 	if role == 'lmg':
 		if us:
-			for a in (22, 49, 78, -22, -49, -78): ob('magpouch', a, .972, (.072, .135, .042), 'web')
+			for a in (21, 47, -21, -47, -74): be('magpouch', a, .972, (.070, .135, .038), 'web', nx=1)
 		else:
-			for a in (-38, 38): ob('toolpouch', a, .985, (.095, .085, .04), 'leather')
+			for a in (-38, 38): be('toolpouch', a, .985, (.095, .085, .036), 'leather')
 			for s in (1, -1):
 				xs = [(.03, 1.12), (.075, 1.24), (.098, 1.36), (.088, 1.455)] if s > 0 else [(.005, 1.17), (.05, 1.27), (.09, 1.37), (.084, 1.455)]
 				pts = []
@@ -311,18 +342,18 @@ def soldier(side, role):
 		if us:
 			for s, y in ((1, 1.30), (-1, 1.30), (1, 1.20)):
 				p, n = surf(side, 40 * s, y, .024); P.append(skin(loft('frag', [ring(p + A(0, a, 0), r, 5, (0, -1, 0)) for a, r in ((.05, .010), (.022, .026), (-.018, .027), (-.036, .012))], True, True, mat='odpaint', dens=.9), 'Chest'))
-			ob('bag', -112, .87, (.2, .21, .07), 'canvas', taper=(.92, .92))
+			be('bag', -108, .895, (.2, .20, .065), 'canvas', nx=3); P.append(bagstrap(side, -1))
 		else:
 			for a in (-10, 9):
 				p, n = surf(side, a, 1.0, .026)
 				P.append(skin(loft('stick', [ring(p + A(.02 * (a > 0), y, 0), r, 6, (0, -1, 0)) for y, r in ((.12, .029), (.045, .031), (.04, .012), (-.12, .011))], True, True, mat='greypaint', dens=.9), 'Hips'))
-			ob('bag', -112, .90, (.2, .19, .07), 'canvas', taper=(.92, .92))
+			be('bag', -100, .905, (.18, .19, .06), 'canvas', nx=3); P.append(bagstrap(side, -1))
 	if role == 'medic':
-		for a in (100, -100): ob('medbag', a, .885, (.19, .19, .075), 'canvas' if us else 'leather', taper=(.92, .92))
-		for a in (35, -35): ob('toolpouch', a, .985, (.095, .085, .04), web)
+		be('medbag', -100, .90, (.19, .19, .07), 'canvas' if us else 'leather', nx=3); P.append(bagstrap(side, -1))
+		for a in (35, -35): be('toolpouch', a, .985, (.095, .085, .036), web)
 		P += armband()
 	if role == 'sniper':
-		P += scrim(side, rnd); ob('bino', 18, 1.24, (.15, .12, .06), 'leather', bone='Chest', off=.005, taper=(.85, .9))
+		P += scrim(side, rnd); be('bino', 0, 1.215, (.15, .11, .055), 'leather', bone='Chest', off=.004, taper=(.88, .9)); P.append(ribbon('sling', [(surf_x(side, .06, 1.265, 1, .03)[0], A(.2, 0, -1)), (surf_x(side, .075, 1.36, 1, .018)[0], A(.2, .1, -1)), (surf_x(side, .080, 1.455, 1, .018)[0], A(.2, .4, -1)), (A(.078, 1.518, -.02), A(.3, 1, -.3))], .018, 'leather', torso_w))
 	return P
 
 

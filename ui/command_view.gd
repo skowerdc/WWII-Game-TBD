@@ -32,6 +32,7 @@ var _boxing := false
 var _panning := false
 var _a_time := -1.0
 var _last_alert := Vector3.INF
+var _alert_at := 0
 var _last_group := [0, 0.0]
 var _map: Node = null
 var _rings: MultiMeshInstance3D
@@ -49,9 +50,8 @@ func _ready() -> void:
 	_make_rings()
 	Events.soldier_died.connect(func(s: Object, _k: Variant, _z: StringName) -> void:
 		if s in selected: selected.erase(s); selection_changed.emit())
-	Events.alert.connect(func(_t: String, p: Vector3) -> void: _last_alert = p)
+	Events.alert.connect(func(_t: String, p: Vector3) -> void: _last_alert = p; _alert_at = Time.get_ticks_msec())
 	Events.ui_blocking.connect(func(o: bool) -> void: ui_open = o; _cancel_drag())
-	Events.match_started.connect(func() -> void: Minimap.bake(self))
 	focus_on(Defs.BASE_POS[Match.player_side], true)
 	_apply(); _show(false)
 
@@ -250,7 +250,7 @@ func _same_role(at: Vector2) -> void:
 func _key(e: InputEventKey) -> void:
 	if e.echo: return
 	var k := e.physical_keycode if e.physical_keycode else e.keycode
-	if k == KEY_A and not e.ctrl_pressed:
+	if _is(e, &"cmd_attack", KEY_A) and not e.ctrl_pressed:
 		if e.pressed: _a_time = 0.0
 		else:
 			if _a_time >= 0.0 and _a_time < 0.18: _arm(true)
@@ -259,13 +259,18 @@ func _key(e: InputEventKey) -> void:
 	if not e.pressed: return
 	if e.is_action_pressed(&"drop_in"): take_control(); get_viewport().set_input_as_handled(); return
 	if k >= KEY_1 and k <= KEY_9: _group(k - KEY_0, e.ctrl_pressed)
-	elif k == KEY_H: order(&"hold")
-	elif k == KEY_G: order(&"auto")
+	elif _is(e, &"cmd_hold", KEY_H): order(&"hold")
+	elif _is(e, &"cmd_auto", KEY_G): order(&"auto")
+	elif Settings.binds.has(&"cmd_base") and _is(e, &"cmd_base", KEY_SPACE): focus_on(_last_alert if _last_alert != Vector3.INF and Time.get_ticks_msec() - _alert_at < 8000 else Defs.BASE_POS[Match.player_side])   # to a fresh alert first
 	elif k == KEY_SPACE and _last_alert != Vector3.INF: focus_on(_last_alert)
 	elif k == KEY_ESCAPE and (armed or not selected.is_empty()):
 		if armed: _arm(false)
 		else: select([])
 		get_viewport().set_input_as_handled()
+
+## Uses the action if core/settings.gd has it, else the usual key.
+func _is(e: InputEventKey, action: StringName, normal: int) -> bool:
+	return e.is_action(action) if InputMap.has_action(action) else (e.physical_keycode if e.physical_keycode else e.keycode) == normal
 
 func _group(n: int, store: bool) -> void:
 	if store: groups[n] = selected.duplicate(); selection_changed.emit(); return
@@ -335,7 +340,7 @@ func _make_rings() -> void:
 		var a := TAU * i / 28.0; var b := TAU * (i + 1) / 28.0
 		var pa := Vector3(cos(a), 0, sin(a)); var pb := Vector3(cos(b), 0, sin(b))
 		# bright ring with a dark edge on both sides, so it reads on any ground
-		for band in [[0.86, 0.78, Color(0, 0, 0, 0.55)], [0.78, 0.62, Color.WHITE], [0.62, 0.56, Color(0, 0, 0, 0.55)]]:
+		for band in [[0.80, 0.76, Color(0, 0, 0, 0.45)], [0.76, 0.67, Color.WHITE], [0.67, 0.63, Color(0, 0, 0, 0.45)]]:
 			var o: float = band[0]; var n: float = band[1]; st.set_color(band[2])
 			for v: Vector3 in [pa * o, pa * n, pb * n, pa * o, pb * n, pb * o]: st.add_vertex(v)
 	var m := StandardMaterial3D.new()
@@ -357,9 +362,9 @@ func _update_rings() -> void:
 		if not mine and not Minimap.seen(u): continue
 		var on: bool = mine and u in selected
 		var c := UiKit.side_color(u.side); var k := 1.0
-		if on: c = Color("8dff3c"); k = 1.25
+		if on: c = Color("f2ead0"); k = 1.2
 		elif u == hovered: c = c.lightened(0.4)
-		else: c.a = 0.8; k = 0.85
+		else: c.a = 0.7; k = 0.85
 		var p: Vector3 = u.get_global_transform_interpolated().origin
 		mm.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(k, 1, k)), p + Vector3.UP * 0.12)); mm.set_instance_color(n, c)
 		n += 1

@@ -42,20 +42,25 @@ materials/extract_format=0
 materials/extract_path=""
 _subresources={
 "materials": {
+"ashlar": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/textures/mat_ashlar.tres",
+"use_external/path": "res://assets/textures/mat_ashlar.tres"
+},
 "dirt": {
 "use_external/enabled": true,
 "use_external/fallback_path": "res://assets/textures/mat_dirt.tres",
 "use_external/path": "res://assets/textures/mat_dirt.tres"
 },
+"paint": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/textures/mat_paint.tres",
+"use_external/path": "res://assets/textures/mat_paint.tres"
+},
 "planks": {
 "use_external/enabled": true,
 "use_external/fallback_path": "res://assets/textures/mat_planks.tres",
 "use_external/path": "res://assets/textures/mat_planks.tres"
-},
-"plaster": {
-"use_external/enabled": true,
-"use_external/fallback_path": "res://assets/textures/mat_plaster.tres",
-"use_external/path": "res://assets/textures/mat_plaster.tres"
 },
 "stone": {
 "use_external/enabled": true,

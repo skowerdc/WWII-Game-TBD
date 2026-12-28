@@ -103,6 +103,10 @@ class Gun extends RefCounted:
 		var n: Node3D = load(path).instantiate(); parent.add_child(n)
 		for sk in n.find_children("*", "Skeleton3D", true, false):
 			aim_arm(sk, "R", Vector3(-0.05, -0.12, -1.0)); aim_arm(sk, "L", Vector3(0.45, -0.25, -0.85) if not pistol else Vector3(-0.25, -1.0, -0.1))
+			var gp := "res://assets/weapons/%s.glb" % Defs.SIDEARM[side]
+			if pistol and ResourceLoader.exists(gp):
+				var b: int = sk.find_bone("Hand.R"); if b < 0: b = sk.find_bone("Hand_R")
+				var g: Node3D = load(gp).instantiate(); sk.add_child(g); g.position = sk.get_bone_global_pose(b).origin + Vector3(-0.005, -0.01, -0.09)
 		return n
 	static func aim_arm(sk: Skeleton3D, s: String, dir: Vector3) -> void:
 		var up := sk.find_bone("UpperArm." + s); if up < 0: up = sk.find_bone("UpperArm_" + s)

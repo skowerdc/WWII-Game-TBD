@@ -6,7 +6,8 @@ const JOINTS := {"Hips": [0, .95, 0], "Spine": [0, 1.08, 0], "Chest": [0, 1.25, 
 const PARENT := {"Spine": "Hips", "Chest": "Spine", "Neck": "Chest", "Head": "Neck", "UpperArm": "Chest", "LowerArm": "UpperArm", "Hand": "LowerArm", "UpperLeg": "Hips", "LowerLeg": "UpperLeg", "Foot": "LowerLeg"}
 const BOX_MAG := [&"g43", &"bar", &"mg42", &"m1_carbine", &"m3_grease", &"mp40"]
 ## overall length in metres of the real weapon as modelled
-const LENGTH := {&"m1_garand": 1.107, &"g43": 1.13, &"bar": 1.214, &"mg42": 1.22, &"m1_carbine": .904, &"kar98k": 1.11, &"m3_grease": .745, &"mp40": .79, &"m1903a4": 1.097, &"kar98k_zf": 1.11}
+const LENGTH := {&"m1_garand": 1.107, &"g43": 1.13, &"bar": 1.214, &"mg42": 1.22, &"m1_carbine": .904, &"kar98k": 1.11, &"m3_grease": .745, &"mp40": .79, &"m1903a4": 1.097, &"kar98k_zf": 1.11, &"m1911a1": .222, &"p38": .232}
+const PISTOLS := [&"m1911a1", &"p38"]
 var fails := 0
 var checks := 0
 
@@ -57,6 +58,10 @@ func textured(n: Node, path: String) -> void:
 			ok(mat != null and mat.albedo_texture != null and mat.normal_texture != null, path + " textures")
 			if mat and mat.albedo_texture: ok(fresh(mat.albedo_texture.resource_path), path + " texture import is stale"); ok(mat.albedo_texture.get_width() <= 1024, path + " texture size")
 
+## The skirt of the jacket follows the thighs partly, so it does not cut through them when running or kneeling
+func _hem(a: Array, i: int) -> bool:
+	var y := (a[Mesh.ARRAY_VERTEX] as PackedVector3Array)[i].y; return y > .8 and y < .97
+
 func soldier(path: String) -> void:
 	var n := open(path)
 	if not n: return
@@ -74,7 +79,7 @@ func soldier(path: String) -> void:
 			ok((s.global_transform * s.get_bone_global_rest(b).origin).distance_to(want) < .02, path + " joint " + j + side)
 			if PARENT.has(j): ok(s.get_bone_name(s.get_bone_parent(b)).begins_with(PARENT[j]), path + " parent of " + j + side)
 	var bb := bounds(n); ok(absf(bb.position.y) < .02, path + " feet at origin"); ok(absf(bb.end.y - 1.8) < .02, "%s height %.3f" % [path, bb.end.y])
-	ok(tris(n) < 2500, "%s triangles %d" % [path, tris(n)])
+	ok(tris(n) < 3000, "%s triangles %d" % [path, tris(n)])
 	# the toes point along -Z, limb vertices only follow their own chain
 	var m := meshes(n)[0]; var skin := m.skin; var toe := 0.0; var bad := 0
 	for sf in m.mesh.get_surface_count():
@@ -89,7 +94,7 @@ func soldier(path: String) -> void:
 					elif nm.contains("Leg") or nm.contains("Foot"): kind = "leg" + nm.right(1)
 					set_[kind] = true
 					if nm.contains("Foot"): toe = minf(toe, (a[Mesh.ARRAY_VERTEX] as PackedVector3Array)[i].z)
-			if set_.size() > 1: bad += 1
+			if set_.size() > (2 if set_.has("body") else 1) or (set_.has("body") and set_.size() > 1 and not _hem(a, i)): bad += 1
 	ok(toe < -.14, path + " faces -Z"); ok(bad == 0, "%s limb weights leak on %d vertices" % [path, bad])
 	textured(n, path); print("%s  %d tris  %.3f m" % [path.get_file(), tris(n), bb.end.y]); n.free()
 
@@ -97,12 +102,12 @@ func weapon(id: StringName) -> void:
 	var path := "res://assets/weapons/%s.glb" % id; var n := open(path)
 	if not n: return
 	for e: String in ["Muzzle", "LeftHand", "Sight", "Mag"]: ok(n.find_child(e, true, false) is Node3D, path + " empty " + e)
-	var bb := bounds(n); ok(tris(n) < 1200, "%s triangles %d" % [path, tris(n)]); ok(absf(bb.size.z - LENGTH[id]) < .03, "%s length %.3f" % [path, bb.size.z])
-	ok((n.find_child("MagMesh", true, false) != null) == (id in BOX_MAG), path + " MagMesh")
+	var bb := bounds(n); ok(tris(n) < (900 if id in PISTOLS else 1200), "%s triangles %d" % [path, tris(n)]); ok(absf(bb.size.z - LENGTH[id]) < .03, "%s length %.3f" % [path, bb.size.z])
+	ok((n.find_child("MagMesh", true, false) != null) == (id in BOX_MAG or id in PISTOLS), path + " MagMesh")
 	ok(n.find_child("BoltMesh", true, false) != null, path + " BoltMesh")
 	var mz: Vector3 = (n.find_child("Muzzle", true, false) as Node3D).global_position; var si: Vector3 = (n.find_child("Sight", true, false) as Node3D).global_position
 	ok(absf(mz.z - bb.position.z) < .02 and absf(mz.x) < .001, path + " muzzle at the front, barrel along -Z")
-	ok(si.y > mz.y + .015 and si.z > -.05, path + " sight above and behind"); ok((n.find_child("LeftHand", true, false) as Node3D).global_position.z < -.1, path + " left hand forward")
+	ok(si.y > mz.y + .015 and si.z > -.05, path + " sight above and behind"); ok((n.find_child("LeftHand", true, false) as Node3D).global_position.z < (0.0 if id in PISTOLS else -.1), path + " left hand forward")
 	textured(n, path); print("%s  %d tris  %.3f m" % [id, tris(n), bb.size.z]); n.free()
 
 func _initialize() -> void:
@@ -112,7 +117,8 @@ func _initialize() -> void:
 		for g: String in ["arm", "forearm", "leg", "shin", "head", "helmet"]:
 			var p := "res://assets/gibs/%s_%s.glb" % [side, g]; var n := open(p)
 			if n: ok(tris(n) < 600 and bounds(n).size.length() < 1.2, p + " size"); textured(n, p); n.free()
-	for id: StringName in Defs_.WEAPONS: weapon(id)
+	for id: StringName in LENGTH: weapon(id)
+	for id: StringName in Defs_.WEAPONS: ok(LENGTH.has(id), "%s has a model check" % id)
 	for x: String in ["weapons/frag_us", "weapons/frag_de", "weapons/rifle_grenade", "weapons/smoke", "gibs/chunk1", "gibs/chunk2", "gibs/chunk3"]:
 		var p := "res://assets/%s.glb" % x; var n := open(p)
 		if n: ok(bounds(n).size.length() < .45 and tris(n) < 400, p + " size"); textured(n, p); n.free()

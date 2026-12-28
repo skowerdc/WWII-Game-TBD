@@ -47,7 +47,7 @@ def noise3(P, scale=1.0, octaves=1, gain=.5):
 		for dx in (0, 1):
 			for dy in (0, 1):
 				for dz in (0, 1):
-					g = _grad[_perm[_perm[_perm[i[..., 0] + dx] + i[..., 1] + dy] + i[..., 2] + dz] & 511]
+					g = _grad[_perm[_perm[_perm[(i[..., 0] + dx) & 255] + ((i[..., 1] + dy) & 255)] + ((i[..., 2] + dz) & 255)] & 511]
 					d = g[..., 0] * (f[..., 0] - dx) + g[..., 1] * (f[..., 1] - dy) + g[..., 2] * (f[..., 2] - dz)
 					ww = (w[..., 0] if dx else 1 - w[..., 0]) * (w[..., 1] if dy else 1 - w[..., 1]) * (w[..., 2] if dz else 1 - w[..., 2])
 					acc = acc + d * ww
@@ -180,6 +180,14 @@ def box(region, c, s, R=None, taper=(1, 1), skip=(), **k):
 	return p.move(c)
 
 
+def disc(region, c, r, n, ax, start=0., **k):
+	"""Flat round cap facing ax with its own planar texture."""
+	up = (0, 1, 0) if abs(ax[1]) < .9 else (0, 0, -1); R = ring(c, r, n, ax, up, start=start); V = np.concatenate([R, [np.asarray(c, float)]]); t = np.linspace(0, 2 * np.pi, n, endpoint=False) + start
+	F = np.array([(i, (i + 1) % n, n) for i in range(n)]); q = V[F[0]]
+	if np.dot(np.cross(q[1] - q[0], q[2] - q[0]), np.asarray(ax, float)) < 0: F = F[:, ::-1]
+	uv = np.concatenate([np.stack([.5 + .5 * np.sin(t), .5 - .5 * np.cos(t)], 1), [[.5, .5]]]); return Part(region, V, F, uv, (2 * r, 2 * r), hard=True, **k)
+
+
 def earclip(P):
 	P = np.asarray(P, float); n = len(P); idx = list(range(n)); T = []
 	ar = sum(P[i][0] * P[(i + 1) % n][1] - P[(i + 1) % n][0] * P[i][1] for i in range(n))
@@ -199,14 +207,20 @@ def earclip(P):
 	T.append(tuple(idx)); return T
 
 
-def slab(region, poly, hw, bevel=.004, x=0., dens=1., mat='', share=True, sides=(1, 1), rimdens=None):
+def slab(region, poly, hw, bevel=.004, x=0., dens=1., mat='', share=True, sides=(1, 1), rimdens=None, rounded=False):
 	"""Side silhouette poly [(z, y)...] extruded along X with half width hw (number or function of z, y) and chamfer."""
 	P = np.asarray(poly, float); n = len(P)
 	ar = sum(P[i][0] * P[(i + 1) % n][1] - P[(i + 1) % n][0] * P[i][1] for i in range(n))
 	if ar < 0: P = P[::-1]
 	e = unit(np.roll(P, -1, 0) - P); no = np.stack([e[:, 1], -e[:, 0]], 1)
 	m = no + np.roll(no, 1, 0); m = m / np.maximum((m * no).sum(1, keepdims=True), .45)
-	In = P - m * bevel
+	# never bevel past the middle of a thin section
+	b_ = np.full((n, 1), float(bevel))
+	for i in range(n):
+		for j in range(n):
+			if i in (j, (j + 1) % n): continue
+			q0, q1 = P[j], P[(j + 1) % n]; t = np.clip((P[i] - q0) @ (q1 - q0) / max((q1 - q0) @ (q1 - q0), 1e-12), 0, 1); b_[i] = min(b_[i, 0], .40 * np.linalg.norm(P[i] - q0 - t * (q1 - q0)))
+	In = P - m * b_
 	f = hw if callable(hw) else (lambda z, y: hw)
 	w = np.array([f(*q) for q in P])
 	mk = lambda Q, xx: np.stack([np.zeros(n) + xx + x, Q[:, 1], Q[:, 0]], 1)
@@ -221,6 +235,7 @@ def slab(region, poly, hw, bevel=.004, x=0., dens=1., mat='', share=True, sides=
 		if nn[0] * sgn < 0: F = F[:, ::-1]
 		p = Part(region + ('_s' if share or sgn > 0 else '_t'), V, F, uvs, (S[0], S[1]), dens, mat); p.smoothkey = region; out.append(p)
 	rings = [mk(In, -w), mk(P, -w + bevel), mk(P, w - bevel), mk(In, w)] if bevel > 0 else [mk(P, -w), mk(P, w)]
+	if rounded: q = .293 * bevel; Mi = P - m * .293 * b_; rings = [mk(In, -w), mk(Mi, -w + q), mk(P, -w + bevel), mk(P, w - bevel), mk(Mi, w - q), mk(In, w)]
 	r = loft(region + '_r', np.array(rings), dens=(rimdens or dens), mat=mat)
 	r.smoothkey = region; out.append(r)
 	return out
@@ -336,14 +351,18 @@ def normals(parts):
 			n = n / l
 			for i in range(3):
 				e1, e2 = unit(q[(i + 1) % 3] - q[i]), unit(q[(i + 2) % 3] - q[i]); an = math.acos(np.clip(e1 @ e2, -1, 1))
-				k = (key, *np.round(q[i], 5)) if not p.hard else (pi, *np.round(q[i], 5), *np.round(n, 2))
-				acc[k] = acc.get(k, 0) + n * an
+				if p.hard: acc.setdefault((pi, *np.round(q[i], 5)), []).append(n * an); continue
+				k = (key, *np.round(q[i], 5)); acc[k] = acc.get(k, 0) + n * an
 	for pi, p in enumerate(parts):
 		key = p.smoothkey or pi; N = np.zeros_like(p.V)
 		for t in p.F:
 			q = p.V[t]; n = unit(np.cross(q[1] - q[0], q[2] - q[0]))
 			for i in range(3):
-				k = (key, *np.round(q[i], 5)) if not p.hard else (pi, *np.round(q[i], 5), *np.round(n, 2))
+				if p.hard:  # smooth only across edges softer than about 40 degrees
+					l = acc.get((pi, *np.round(q[i], 5)))
+					if l: N[t[i]] = unit(sum((m for m in l if unit(m) @ n > .76), np.zeros(3)) + n * 1e-6)
+					continue
+				k = (key, *np.round(q[i], 5))
 				if k in acc: N[t[i]] = unit(acc[k])
 		z = np.linalg.norm(N, axis=1) < .5; N[z] = (0, 1, 0)
 		res.append(N)
@@ -396,10 +415,10 @@ def dilate(at, img):
 
 
 # ------------------------------------------------------------------ GLB
-def write_glb(path, nodes, images, bones=None, extras=None):
+def write_glb(path, nodes, images, bones=None, images2=None):
 	"""nodes: [{name, parts, at, mats:(index)}|{name, pos}]. images: {albedo, orm, normal} file names relative to the glb.
 	bones: [(name, parent index or -1, position)]. Parts carry W = (joints Nx4, weights Nx4)."""
-	bin_ = bytearray(); bv = []; ac = []
+	bin_ = bytearray(); bv = []; ac = []; ims = [images] + ([images2] if images2 else [])
 	def acc(arr, ct, ty, target=None, mm=False):
 		while len(bin_) % 4: bin_.append(0)
 		b = arr.tobytes(); bv.append({'buffer': 0, 'byteOffset': len(bin_), 'byteLength': len(b), **({'target': target} if target else {})}); bin_.extend(b)
@@ -422,27 +441,30 @@ def write_glb(path, nodes, images, bones=None, extras=None):
 		n = {'name': nd['name']}; pos = np.array(nd.get('pos', (0, 0, 0)), float)
 		if np.abs(pos).max() > 0: n['translation'] = pos.tolist()
 		if 'parts' in nd:
-			ps = nd['parts']; no = normals(ps); at = nd['at']; Vs, Ns, Us, Fs, Js, Ws = [], [], [], [], [], []; o = 0; seen = {}
-			for p, nn in zip(ps, no):
-				uv = at.uv(p); mp = []
-				for i in range(len(p.V)):
-					key = (*np.round(p.V[i], 5), *np.round(nn[i], 3), *np.round(uv[i], 5), *(p.W[0][i] if p.W else ()))
-					if key not in seen:
-						seen[key] = len(Vs); Vs.append(p.V[i] - pos); Ns.append(nn[i]); Us.append(uv[i])
-						if p.W: Js.append(p.W[0][i]); Ws.append(p.W[1][i])
-					mp.append(seen[key])
-				Fs += [[mp[i] for i in t] for t in p.F if len({mp[i] for i in t}) == 3]
-			F = np.array(Fs, np.uint32 if len(Vs) > 65535 else np.uint16); tris += len(F)
-			at_ = {'POSITION': acc(np.array(Vs, np.float32), 5126, 'VEC3', 34962, True), 'NORMAL': acc(unit(np.array(Ns)).astype(np.float32), 5126, 'VEC3', 34962), 'TEXCOORD_0': acc(np.array(Us, np.float32), 5126, 'VEC2', 34962)}
-			if Js: at_['JOINTS_0'] = acc(np.array(Js, np.uint16), 5123, 'VEC4', 34962); at_['WEIGHTS_0'] = acc(np.array(Ws, np.float32), 5126, 'VEC4', 34962)
-			meshes.append({'name': root + '_' + nd['name'], 'primitives': [{'attributes': at_, 'indices': acc(F.reshape(-1), 5123 if F.dtype == np.uint16 else 5125, 'SCALAR', 34963), 'material': 0}]})
+			groups = [(nd['at'], 0, nd['parts'])] if not images2 else [(a, i, q) for i, a in enumerate(nd['at']) for q in [[p for p in nd['parts'] if p.region in a.reg]] if q]; prims = []
+			for at, mi, ps in groups:
+				no = normals(ps); Vs, Ns, Us, Fs, Js, Ws = [], [], [], [], [], []; o = 0; seen = {}
+				for p, nn in zip(ps, no):
+					uv = at.uv(p); mp = []
+					for i in range(len(p.V)):
+						key = (*np.round(p.V[i], 5), *np.round(nn[i], 3), *np.round(uv[i], 5), *(p.W[0][i] if p.W else ()))
+						if key not in seen:
+							seen[key] = len(Vs); Vs.append(p.V[i] - pos); Ns.append(nn[i]); Us.append(uv[i])
+							if p.W: Js.append(p.W[0][i]); Ws.append(p.W[1][i])
+						mp.append(seen[key])
+					Fs += [[mp[i] for i in t] for t in p.F if len({mp[i] for i in t}) == 3]
+				F = np.array(Fs, np.uint32 if len(Vs) > 65535 else np.uint16); tris += len(F)
+				at_ = {'POSITION': acc(np.array(Vs, np.float32), 5126, 'VEC3', 34962, True), 'NORMAL': acc(unit(np.array(Ns)).astype(np.float32), 5126, 'VEC3', 34962), 'TEXCOORD_0': acc(np.array(Us, np.float32), 5126, 'VEC2', 34962)}
+				if Js: at_['JOINTS_0'] = acc(np.array(Js, np.uint16), 5123, 'VEC4', 34962); at_['WEIGHTS_0'] = acc(np.array(Ws, np.float32), 5126, 'VEC4', 34962)
+				prims.append({'attributes': at_, 'indices': acc(F.reshape(-1), 5123 if F.dtype == np.uint16 else 5125, 'SCALAR', 34963), 'material': mi})
+			meshes.append({'name': root + '_' + nd['name'], 'primitives': prims})
 			n['mesh'] = len(meshes) - 1
 			if Js: n['skin'] = 0
 		N.append(n); N[0]['children'].append(len(N) - 1)
 	g = {'asset': {'version': '2.0', 'generator': 'Boots and Brass meshkit'}, 'scene': 0, 'scenes': [{'nodes': [0]}], 'nodes': N, 'meshes': meshes, 'accessors': ac, 'bufferViews': bv,
-		'materials': [{'name': images['name'], 'pbrMetallicRoughness': {'baseColorTexture': {'index': 0}, 'metallicRoughnessTexture': {'index': 1}, 'metallicFactor': 1., 'roughnessFactor': 1.}, 'occlusionTexture': {'index': 1}, 'normalTexture': {'index': 2}}],
-		'textures': [{'source': i, 'sampler': 0} for i in range(3)], 'samplers': [{'magFilter': 9729, 'minFilter': 9987, 'wrapS': 10497, 'wrapT': 10497}],
-		'images': [{'uri': images[k]} for k in ('albedo', 'orm', 'normal')]}
+		'materials': [{'name': im['name'], 'pbrMetallicRoughness': {'baseColorTexture': {'index': 3 * k}, 'metallicRoughnessTexture': {'index': 3 * k + 1}, 'metallicFactor': 1., 'roughnessFactor': 1.}, 'occlusionTexture': {'index': 3 * k + 1}, 'normalTexture': {'index': 3 * k + 2}} for k, im in enumerate(ims)],
+		'textures': [{'source': i, 'sampler': 0} for i in range(3 * len(ims))], 'samplers': [{'magFilter': 9729, 'minFilter': 9987, 'wrapS': 10497, 'wrapT': 10497}],
+		'images': [{'uri': im[k]} for im in ims for k in ('albedo', 'orm', 'normal')]}
 	if skins: g['skins'] = skins
 	while len(bin_) % 4: bin_.append(0)
 	g['buffers'] = [{'byteLength': len(bin_)}]

@@ -17,6 +17,14 @@ func _ready() -> void:
 		if d.begins_with("cmd:"):
 			var p := d.substr(4).split_floats(","); var t := Vector3(p[0], map.height_at(p[0], p[1]), p[1]); cam.fov = 24.0
 			cam.look_at_from_position(t + Vector3(0, sin(deg_to_rad(50)), cos(deg_to_rad(50))) * p[2], t)
+		elif d.begins_with("flag:"):     # flag:point,owner(-1 0 1),distance
+			var p := d.substr(5).split(","); var cp := CapturePoint.create(int(p[0])); cp.owner_side = int(p[1]); cp.progress = [0.0, -1.0, 1.0][cp.owner_side + 1]; add_child(cp); cp.set_physics_process(false)
+			for i in 300: cp._show()
+			cam.fov = 55.0; cam.look_at_from_position(cp.position + Vector3(-0.5, 1.7, 1) * Vector3(float(p[2]), 1, float(p[2])), cp.position + Vector3(0, 3.6, 0))
+		elif d.begins_with("bld:"):      # bld:name,index,side f b l r i,distance  looks at one building from close by
+			var p := d.substr(4).split(","); var arr: PackedFloat32Array = map.data.instances[StringName(p[0])]; var j := int(p[1]) * 5; var o := Vector3(arr[j], arr[j + 1], arr[j + 2]); var bs := Basis(Vector3.UP, arr[j + 3])
+			var dir: Vector3 = {"f": Vector3(0.35, 0, -1), "b": Vector3(-0.35, 0, 1), "l": Vector3(-1, 0, -0.35), "r": Vector3(1, 0, 0.35), "i": Vector3(-1, 0, 0.35)}[p[2]]; cam.fov = 70.0; var e := o + bs * dir * float(p[3]); var inside := p[2] == "i"
+			cam.look_at_from_position(Vector3(e.x, (o.y if inside else map.height_at(e.x, e.z)) + 1.75, e.z), o + (bs * Vector3(2, 1.2, -0.5) if inside else Vector3(0, 2.6, 0)))
 		elif d.begins_with("eye:"):
 			var p := d.substr(4).split_floats(","); var l: Array = (Defs.LANES + Defs.CROSS)[int(p[0])]; var i := int(p[1]); var f := p[1] - i; var o: Vector3 = l[i].lerp(l[i + 1], f); var to: Vector3 = o + (l[i + 1] - l[i]).normalized() * 20.0
 			var side: Vector3 = (l[i + 1] - l[i]).normalized().cross(Vector3.UP) * -0.6; o += side; cam.fov = 70.0

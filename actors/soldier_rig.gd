@@ -27,7 +27,7 @@ var _gun_x := Transform3D(Basis.IDENTITY, Vector3(.15,1.25,-.3))
 var _phase := 0.0; var _move_w := 0.0; var _aim_w := 0.0; var _sprint_w := 0.0; var _lean := Vector2.ZERO
 var _vel := Vector3.ZERO; var _kick := 0.0; var _kick_v := 0.0; var _flinch := Vector3.ZERO; var _throw := 0.0; var _bolt := 9.0; var _land := 0.0
 var _yaw := 0.0; var _step_side := 1; var _breath := randf() * 9.0; var _drawn := 0.0; var _blood := 0.0; var _mats: Array = []
-var _rag := {}; var _rag_old := {}; var _rag_t := -1.0; var _rag_links: Array = []; var _overlay: StandardMaterial3D; var _slump := 1.0 if randf() < .5 else -1.0
+var _rag := {}; var _rag_old := {}; var _rag_t := -1.0; var _rag_links: Array = []; var _g_butt := .29; var _pistol := false; var _slung: Node3D; var _draw := 0.0; var _ready_done := false; var _overlay: StandardMaterial3D; var _slump := 1.0 if randf() < .5 else -1.0
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -41,6 +41,7 @@ func _ready() -> void:
 	_index()
 	_own_materials()
 	_load_gun()
+	soldier.switched.connect(_load_gun); _ready_done = true
 	soldier.landed.connect(func(): _land = 1.0; Sfx.play(&"step", soldier.global_position, 0.8, 5.0))
 	_yaw = soldier.body_yaw
 	_pose(0.016); _apply()
@@ -74,6 +75,9 @@ func _own_materials() -> void:
 		if m is StandardMaterial3D: m = m.duplicate(); mesh.set_surface_override_material(i, m); _mats.append(m)
 	mesh.custom_aabb = AABB(Vector3(-1.6,-1.2,-1.6), Vector3(3.2,3.6,3.2))
 func _load_gun() -> void:
+	if is_instance_valid(gun): gun.queue_free(); gun = null; gun_mag = null; gun_bolt = null
+	_g_muzzle = Vector3(0,.03,-.75); _g_left = Vector3(0,0,-.38); _g_sight = Vector3(0,.07,.05); _g_mag = Vector3(0,-.06,-.12)
+	_pistol = soldier.wpn.model == "pistol"
 	var path := "res://assets/weapons/%s.glb" % soldier.weapon
 	if ResourceLoader.exists(path):
 		gun = load(path).instantiate()
@@ -89,6 +93,14 @@ func _load_gun() -> void:
 		gun = Node3D.new(); var m := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = Vector3(.05,.08,.95); m.mesh = b; m.position = Vector3(0,0,-.25)
 		var mt := StandardMaterial3D.new(); mt.albedo_color = Color(.2,.12,.06); m.material_override = mt; gun.add_child(m)
 	add_child(gun)
+	_g_butt = .02
+	if not _pistol: for m: MeshInstance3D in gun.find_children("*", "MeshInstance3D", true, false): _g_butt = maxf(_g_butt, (m.transform * m.get_aabb()).end.z)
+	_draw = 1.0 if _ready_done else 0.0
+	# the rifle hangs across the back while the pistol is out
+	if is_instance_valid(_slung): _slung.queue_free(); _slung = null
+	if _pistol:
+		var sp := "res://assets/weapons/%s.glb" % soldier.guns[0].id
+		if ResourceLoader.exists(sp): _slung = load(sp).instantiate(); add_child(_slung)
 
 func muzzle_pos() -> Vector3: return (global_transform * _gun_x) * _g_muzzle
 func gun_xform() -> Transform3D: return global_transform * _gun_x
@@ -203,21 +215,38 @@ func _pose(dt: float) -> void:
 	p.Neck = p.Chest + tb * Vector3(0,.25 + breathe,0) + _flinch * .05
 	var hb := Basis(Vector3.UP, twist * .9) * Basis(Vector3.RIGHT, pitch * .75 - .1 * _aim_w)
 	var ads := smoothstep(0, 1, s.ads_amount)
-	hb = hb * Basis(Vector3.BACK, -.16 * ads)
+	var cheek := ads * (0.0 if _pistol else 1.0)
+	hb = hb * Basis(Vector3.BACK, -.2 * cheek)   # head tips over the stock
 	p.Head = p.Neck + tb.slerp(hb, .5) * Vector3(0,.08,0) + _flinch * .04
 	p.Top = p.Head + hb * Vector3(0,.22,0)
 	# --- weapon
 	var ab := Basis.looking_at(look, Vector3.UP) if absf(look.y) < .98 else Basis.IDENTITY
-	var eye: Vector3 = p.Head + hb * Vector3(.03,.1,-.08)
-	var sight_o := eye - ab * _g_sight
-	var hip_o: Vector3 = p.Neck + ab * Vector3(.2, -.135, -.26)
+	# Shouldered: the butt sits in the shoulder pocket, the head comes forward and down to the sights,
+	# and the stock passes beside the jaw, never through it.
+	p.Head += ab * Vector3(.018, -.03, -.075) * cheek; p.Top = p.Head + hb * Vector3(0,.22,0)
+	var eye: Vector3 = p.Head + hb * Vector3(.032, .1, -.085)
+	var hip_o: Vector3; var sight_o: Vector3
+	if _pistol:
+		sight_o = eye - ab * _g_sight; hip_o = p.Neck + ab * Vector3(.13, -.16, -.4)
+	else:
+		var local: Vector3 = ab.inverse() * (eye - p.Neck)
+		sight_o = p.Neck + ab * Vector3(.078, local.y - _g_sight.y, -.075 - _g_butt)
+		hip_o = p.Neck + ab * Vector3(.15, -.17, -.09 - _g_butt)
 	var aim_x := Transform3D(ab, hip_o.lerp(sight_o, ads))
 	var sway := Vector3(sin(_phase * TAU) * .012, -absf(cos(_phase * TAU)) * .012, 0) * _move_w
 	var ready := Transform3D(tb * Basis.from_euler(Vector3(-.55, .75, .1)), p.Chest + tb * Vector3(.13, -.06, -.27))
 	var run_x := Transform3D(tb * Basis.from_euler(Vector3(.55 + sin(_phase * TAU) * .12, .85, .25)), p.Chest + tb * Vector3(.12, -.04 + bob, -.27))
+	if _pistol:
+		ready = Transform3D(ab * Basis.from_euler(Vector3(-.7, .15, 0)), p.Chest + tb * Vector3(.1, .02, -.33)); run_x = Transform3D(tb * Basis.from_euler(Vector3(.9 + sin(_phase * TAU) * .2, .2, 0)), p.Chest + tb * Vector3(.2, .05, -.26 + sin(_phase * TAU) * .06))
 	var gx := ready.interpolate_with(aim_x, _aim_w).interpolate_with(run_x, _sprint_w)
 	gx.origin += ab * (sway * (1.0 - ads * .7) + Vector3(0, 0, _kick * .8)) + _flinch * .05
 	gx.basis = gx.basis * Basis(Vector3.RIGHT, _kick * (1.2 - ads * .5))
+	_draw = maxf(0.0, _draw - dt / (.3 if _pistol else .45))
+	if _draw > 0.0:   # weapon comes up from the holster or off the shoulder
+		var dq := smoothstep(0.0, 1.0, _draw); gx.origin += Vector3(.1, -.42, .12) * dq; gx.basis = gx.basis * Basis(Vector3.RIGHT, -1.1 * dq)
+	if _slung:   # flat against the pack, muzzle over the right shoulder
+		var up := Vector3(.42, .9, 0).normalized(); var zz := -up; var yy := Vector3.BACK
+		_slung.transform = Transform3D(tb * Basis(yy.cross(zz), yy, zz), p.Chest + tb * (Vector3(-.04, -.12, .3) - up * .1))
 	var left_t := _g_left; var right_off := Vector3.ZERO
 	if gun_mag: gun_mag.visible = true
 	if s.is_reloading():
@@ -244,8 +273,11 @@ func _pose(dt: float) -> void:
 		tl = p.Neck + ab * (Vector3(-.35, .28, .25).lerp(Vector3(-.12, .2, -.55), smoothstep(.15, .5, q))).lerp(ab.inverse() * (tl - p.Neck), smoothstep(.6, 1.0, q))
 	for side in [-1.0, 1.0]:
 		var n := ".L" if side < 0 else ".R"; var t: Vector3 = tl if side < 0 else tr
-		var sh: Vector3 = p.Chest + tb * Vector3(.19 * side, .19, 0) + (ab * Vector3(0, 0, -.045) if side < 0 else Vector3.ZERO) * _aim_w
-		var hd := (_gun_x.basis * (Vector3(-.12, -.35, -1) if side > 0 else Vector3(.45, .55, -.7))).normalized()
+		var sh: Vector3 = p.Chest + tb * Vector3(.19 * side, .19, 0) + ab * (Vector3(.02, 0, -.055) if side < 0 else Vector3(-.01, .035 * cheek, -.05)) * _aim_w
+		if side < 0 and not s.is_reloading() and _throw <= 0.0:   # short arms, long rifle: slide the hand back along the stock until it reaches
+			var over := (t - sh).length() - .6
+			if over > 0.0: t += _gun_x.basis.z * minf(over * 1.15, .14)
+		var hd := (_gun_x.basis * (Vector3(-.12, -.35, -1) if side > 0 else (Vector3(.55, .1, -.8) if _pistol else Vector3(.45, .55, -.7)))).normalized()
 		var w := t - hd * .075
 		var hint := (tb * Vector3(.75 * side, -.8, .12)).normalized()
 		var el := _ik(sh, w, .274, .266, hint)
@@ -314,6 +346,7 @@ func die(zone: StringName, dir: Vector3, blast: bool, amount: float) -> void:
 			for z in CUT: if randf() < clampf(amount / 260.0, .08, .55): sever(z, dir)
 		elif zone == &"head": if amount >= 100.0 and randf() < (.75 if amount >= 200.0 else .3): sever(&"head", dir)
 		elif zone != &"torso" and amount >= 25.0 and randf() < .5: sever(zone, dir)
+	if is_instance_valid(_slung): _slung.queue_free(); _slung = null
 	Fx.drop_gun(gun, gun.global_transform, soldier.velocity + dir)
 	gun = null
 	top_level = true; global_transform = Transform3D(Basis.IDENTITY, _rag.Chest); _rag_t = 0.0; _ragdoll(.001)

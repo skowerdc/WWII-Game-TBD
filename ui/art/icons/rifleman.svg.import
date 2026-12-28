@@ -2,7 +2,7 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://2vmpnjtthwk7"
+uid="uid://c4njgi6avr76v"
 path="res://.godot/imported/rifleman.svg-1e3c5b4921a81d8c4dcddc429b676994.ctex"
 metadata={
 "vram_texture": false
@@ -41,6 +41,6 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=0
-svg/scale=2.0
+svg/scale=4.0
 editor/scale_with_editor_scale=false
 editor/convert_colors_with_editor_theme=false

@@ -21,6 +21,7 @@ var _crouch := false
 var _ads_on := false
 var _sprint := false
 var _t := 0.0
+var _want_slot := -1
 var _origin := Vector3.ZERO
 const SENS := 0.0022
 
@@ -60,6 +61,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		var m := SENS * _sens()
 		yaw = wrapf(yaw - e.screen_relative.x * m, -PI, PI)
 		pitch = clampf(pitch - e.screen_relative.y * m * (-1.0 if Settings.g(&"invert_y") else 1.0), -1.3, 1.25)
+	elif e.is_action_pressed(&"primary"): _want_slot = 0
+	elif e.is_action_pressed(&"sidearm"): _want_slot = 1
+	elif e.is_action_pressed(&"next_weapon") or (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN): _want_slot = 1 - soldier.slot
 	elif e.is_action_pressed(&"shoulder"): shoulder = -shoulder
 	elif e.is_action_pressed(&"crouch") and Settings.g(&"crouch_toggle"): _crouch = not _crouch
 	elif e.is_action_pressed(&"ads") and Settings.g(&"ads_toggle"): _ads_on = not _ads_on
@@ -93,6 +97,7 @@ func _physics_process(dt: float) -> void:
 	c.sprint = _sprint
 	c.jump = Input.is_action_pressed(&"jump"); c.reload = Input.is_action_pressed(&"reload")
 	c.skill1 = Input.is_action_pressed(&"skill_1"); c.skill2 = Input.is_action_pressed(&"skill_2")
+	c.slot = _want_slot; _want_slot = -1
 	c.aim = _aim_target()
 
 func _aim_target() -> Vector3:

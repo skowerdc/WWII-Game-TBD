@@ -13,17 +13,17 @@ signal high_changed(high: bool)
 var _high := false
 var _grade := -1.0
 func _ready() -> void:
-	sun.name = "Sun"; sun.rotation_degrees = Vector3(-42, -52, 0); sun.light_color = Color(1.0, 0.93, 0.80); sun.light_energy = 1.08
+	sun.name = "Sun"; sun.rotation_degrees = Vector3(-42, -52, 0); sun.light_color = Color(1.0, 0.93, 0.80); sun.light_energy = 0.92
 	sun.shadow_enabled = true; sun.shadow_bias = 0.04; sun.shadow_normal_bias = 0.7; sun.shadow_opacity = 0.93; sun.shadow_blur = 0.8; add_child(sun)
 	var sm := ShaderMaterial.new(); sm.shader = load("res://world/sky.gdshader"); sm.set_shader_parameter(&"noise", load("res://assets/textures/noise.png"))
 	var sky := Sky.new(); sky.sky_material = sm; sky.radiance_size = Sky.RADIANCE_SIZE_128; sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	env.background_mode = Environment.BG_SKY; env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(0.52, 0.63, 0.70); env.ambient_light_energy = 0.60
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(0.58, 0.65, 0.69); env.ambient_light_energy = 2.30
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_exposure = 1.0; env.tonemap_white = 1.6
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR; env.tonemap_exposure = 0.94
 	env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_DEPTH; env.fog_light_color = Color(0.76, 0.75, 0.65); env.fog_density = 0.72
 	env.fog_sky_affect = 0.0; env.fog_sun_scatter = 0.12
-	env.adjustment_enabled = true; env.adjustment_contrast = 1.08; env.adjustment_saturation = 0.92; env.adjustment_brightness = 1.0
+	env.adjustment_enabled = true; env.adjustment_contrast = 1.0; env.adjustment_saturation = 0.90; env.adjustment_brightness = 1.0
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
 	Settings.changed.connect(func(k: StringName) -> void: if k == &"quality": apply())
 	apply()
@@ -55,7 +55,7 @@ func _process(_dt: float) -> void:
 	# clean and sunny from above, darker and grimmer at eye level; blends during the drop into a soldier
 	var k := smoothstep(6.0, 40.0, c.global_position.y)
 	if absf(k - _grade) > 0.004:
-		_grade = k; env.tonemap_exposure = lerpf(0.84, 1.0, k); env.adjustment_saturation = lerpf(0.78, 0.94, k); env.adjustment_contrast = lerpf(1.17, 1.08, k)
-		env.fog_light_color = Color(0.62, 0.61, 0.54).lerp(Color(0.76, 0.75, 0.65), k); env.ambient_light_energy = lerpf(0.52, 0.60, k)
+		_grade = k; env.tonemap_exposure = lerpf(0.90, 1.0, k); env.adjustment_saturation = lerpf(0.84, 0.92, k); env.adjustment_contrast = lerpf(1.06, 1.04, k)
+		env.fog_light_color = Color(0.62, 0.61, 0.54).lerp(Color(0.76, 0.75, 0.65), k); env.ambient_light_energy = lerpf(1.50, 1.55, k)     # linear light: below about 1.5 shaded walls go black
 	var h := c.global_position.y > 28.0
 	if h != _high: _high = h; high_changed.emit(h); _range(clampi(Settings.g(&"quality"), 0, 4))

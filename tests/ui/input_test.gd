@@ -11,6 +11,7 @@ class Man extends CharacterBody3D:
 	var weapon: StringName = &"m1_garand"
 	var ammo := 8
 	var reserve := 80
+	var ads_amount := 0.0
 	var order := {"kind": &"auto", "pos": Vector3.ZERO, "target": null}
 	var aim_point := Vector3.FORWARD
 	func skill_ready(_i: int) -> bool: return true
@@ -63,7 +64,7 @@ func _ready() -> void:
 	cv.focus_on(Vector3(999, 0, 999)); check("clamped to map", cv._goal.x < 250.0); cv.focus_on(Vector3.ZERO, true)
 	for i in 30: mouse(MOUSE_BUTTON_WHEEL_UP, Vector2(600, 450), true)
 	check("zoom limit", is_equal_approx(cv._dist_goal, CommandView.ZOOM_NEAR))
-	var sl: MetalSlider = hud.sidebar._banks[1]._rows[&"stance"]; var gr := sl._groove(); var t := sl.get_global_transform_with_canvas()
+	var sl: FineSlider = hud.sidebar._banks[1]._rows[&"stance"]; var gr := sl._track(); var t := sl.get_global_transform_with_canvas()
 	click(t * Vector2(gr.position.x + 1, gr.get_center().y)); check("sidebar stance slider", Match.sides[0].stance < 0.02)
 	Events.radio_question.emit(7, "Test?", "Yes", "No"); await frames(5); tap(KEY_Y); check("radio yes", dir.got == [[7, true]])
 	Events.radio_question.emit(8, "Test?", "Yes", "No"); await frames(3); tap(KEY_N); check("radio no", dir.got.size() == 2 and dir.got[1] == [8, false])

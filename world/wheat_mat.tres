@@ -10,4 +10,4 @@ shader_parameter/splat = ExtResource("t1")
 shader_parameter/noise = ExtResource("t2")
 shader_parameter/channel = 1
 shader_parameter/size = Vector2(0.95, 0.98)
-shader_parameter/tint = Color(0.90, 0.82, 0.70, 1)
+shader_parameter/tint = Color(0.84, 0.80, 0.74, 1)

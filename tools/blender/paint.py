@@ -55,7 +55,7 @@ def strokes(R, n, place, wrap=True):
 			dx, dy = R.X - cx - ox, R.Y - cy; s = dx * c + dy * s_; t = -dx * s_ + dy * c; t = t - bend * s * s
 			u = np.clip(1 - (s / l) ** 2, 0, 1); ww = w * (.45 + .55 * u); f = np.where(t < 0, np.exp(-(t / ww) ** 2), np.exp(-(t / (ww * .55)) ** 2)) * u
 			H = np.maximum(H, f * amp) if amp > 0 else H + f * amp
-	H = cv2.GaussianBlur(H, (0, 0), max(.0016 / R.px, .5)); R.h += H; return H
+	H = cv2.GaussianBlur(H, (0, 0), max(.0011 / R.px, .5)); R.h += H; return H
 
 
 def weave(R, col, kind='wool', var=.05):

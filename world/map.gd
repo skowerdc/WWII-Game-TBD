@@ -13,7 +13,7 @@ const ASSETS := "res://assets/props/%s.glb"
 const SINGLE: Array[StringName] = [&"house_a", &"house_b", &"house_c", &"ruin_a", &"ruin_b", &"church", &"barn", &"mill", &"farmhouse", &"bridge", &"truck_wreck", &"well"]
 const FOLIAGE: Array[StringName] = [&"tree_a", &"tree_b", &"tree_c", &"bush_a", &"bush_b", &"hedge_a"]
 const SURFACE := {&"barn": &"wood", &"crates": &"wood", &"crate": &"wood", &"hay_bale": &"sand", &"sandbag_wall": &"sand", &"sandbag_arc": &"sand",
-	&"fuel_stack": &"metal", &"fuel_drum": &"metal", &"barrel": &"wood", &"hedgehog": &"metal", &"truck_wreck": &"metal", &"pole": &"wood", &"hedge_a": &"earth",
+	&"fence": &"wood", &"fuel_stack": &"metal", &"fuel_drum": &"metal", &"barrel": &"wood", &"hedgehog": &"metal", &"truck_wreck": &"metal", &"pole": &"wood", &"hedge_a": &"earth",
 	&"tree_a": &"wood", &"tree_b": &"wood", &"tree_c": &"wood"}
 ## x, y, z size of stand-in boxes, used when a prop file is missing
 const BOX := {&"house_a": Vector3(10, 8, 7.6), &"house_b": Vector3(8.6, 7, 7), &"house_c": Vector3(13, 7, 7), &"ruin_a": Vector3(9.4, 3, 7.4), &"ruin_b": Vector3(8.2, 3, 6.6),
@@ -200,7 +200,7 @@ const GRASS_R := [0.0, 30.0, 42.0, 62.0, 80.0]
 const WHEAT_N := [0, 260, 520, 900, 1300]
 const TREE_NEAR := [16.0, 28.0, 45.0, 65.0, 80.0]  ## detailed trees up to here, simple ones beyond
 const TREE_FAR := [190.0, 240.0, 320.0, 400.0, 460.0]
-const SMALL_R := [75.0, 110.0, 150.0, 170.0, 200.0]
+const SMALL_R := [62.0, 100.0, 140.0, 160.0, 175.0]
 func _apply_quality() -> void:
 	var q: int = clampi(Settings.g(&"quality"), 0, 4)
 	for g: Array in _grass:
@@ -215,4 +215,4 @@ func _apply_quality() -> void:
 			&"tree0": mi.visibility_range_end = TREE_NEAR[q]
 			&"tree1": mi.visibility_range_begin = TREE_NEAR[q]; mi.visibility_range_end = TREE_FAR[q]
 			&"small": mi.visibility_range_end = SMALL_R[q]
-			&"big": mi.visibility_range_end = 300.0 if q == 0 else 0.0
+			&"big": mi.visibility_range_end = 220.0 if q == 0 else 0.0

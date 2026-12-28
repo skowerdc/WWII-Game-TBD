@@ -12,19 +12,19 @@ var _hold := 0.0
 var _left := 0.0
 var _slide := 0.0
 var _text: Label
-var _yes: Button
-var _no: Button
+var _yes: UiButton
+var _no: UiButton
 var _row: HBoxContainer
 var _chirp := 0.0
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(470, 112); size = custom_minimum_size; mouse_filter = Control.MOUSE_FILTER_IGNORE
+	custom_minimum_size = Vector2(416, 88); size = custom_minimum_size; mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	_text = UiKit.label("", 21); _text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _text.position = Vector2(104, 38); _text.size = Vector2(346, 62)
+	_text = UiKit.label("", 19); _text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _text.position = Vector2(88, 30); _text.size = Vector2(312, 52)
 	_text.add_theme_constant_override(&"line_spacing", -4); _text.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING; add_child(_text)
-	_row = HBoxContainer.new(); _row.position = Vector2(104, 98); _row.size = Vector2(346, 42); add_child(_row)
-	_yes = UiKit.button("", &"", answer.bind(true)); _no = UiKit.button("", &"", answer.bind(false))
-	for b: Button in [_yes, _no]: b.size_flags_horizontal = SIZE_EXPAND_FILL; b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size.y = 42; b.clip_text = true; _row.add_child(b)
+	_row = HBoxContainer.new(); _row.position = Vector2(88, 92); _row.size = Vector2(312, 36); add_child(_row)
+	_yes = UiButton.make("", answer.bind(true)); _no = UiButton.make("", answer.bind(false))
+	for b: UiButton in [_yes, _no]: b.size_flags_horizontal = SIZE_EXPAND_FILL; b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size.y = 36; _row.add_child(b)
 	Events.radio.connect(func(t: String) -> void: say(t))
 	Events.radio_question.connect(ask); Events.radio_closed.connect(close)
 	visible = false
@@ -58,17 +58,17 @@ func _next() -> void:
 	question = _cur[0]; _hold = 3.0 + _cur[1].length() * 0.03; _left = ANSWER_TIME
 	_row.visible = question >= 0
 	if question >= 0:
-		_yes.text = "%s  %s" % [Settings.bind_text(&"radio_yes"), _cur[2]]; _no.text = "%s  %s" % [Settings.bind_text(&"radio_no"), _cur[3]]
+		_yes.hint = UiKit.key(&"radio_yes"); _no.hint = UiKit.key(&"radio_no"); _yes.say(_cur[2]); _no.say(_cur[3]); _yes.queue_redraw(); _no.queue_redraw()
 	UiKit.sfx(&"radio")
 
 func _process(dt: float) -> void:
 	if _cur.is_empty():
 		if not _queue.is_empty(): _next()
 		else:
-			_slide = move_toward(_slide, 0.0, dt * 5.0); modulate.a = _slide; visible = _slide > 0.0
+			_slide = move_toward(_slide, 0.0, dt / UiKit.FADE); modulate.a = _slide; visible = _slide > 0.0
 			return
-	visible = true; _slide = move_toward(_slide, 1.0, dt * 6.0); modulate.a = _slide
-	var h := 162.0 if question >= 0 else 112.0
+	visible = true; _slide = move_toward(_slide, 1.0, dt / UiKit.FADE); modulate.a = _slide
+	var h := 144.0 if question >= 0 else 88.0
 	if size.y != h: size.y = h
 	if _shown < _cur[1].length(): _shown += dt * CPS; _text.visible_characters = int(_shown)
 	elif question >= 0:
@@ -81,15 +81,12 @@ func _process(dt: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	var r := Rect2(Vector2.ZERO, size)
-	UiKit.metal(self, r, true, false); draw_style_box(UiKit.box("frame_thin", 16), r)
-	var scr := Rect2(14, 14, 78, 84); UiKit.inset(self, scr)
+	UiKit.panel(self, Rect2(Vector2.ZERO, size))
+	var pic := Rect2(12, 12, 64, 64); draw_rect(pic, Color(UiKit.CREAM, 0.06)); UiKit.picture(self, UiKit.portrait(Match.player_side, &"rifleman"), pic); UiKit.frame(self, pic)
 	var talk: bool = not _cur.is_empty() and _shown < _cur[1].length()
-	UiKit.draw_icon(self, &"men", Vector2(53, 44), 44, UiKit.CREAM)
-	for i in 9:
-		var a := 3.0 + (absf(sin(_chirp * 17.0 + i * 1.9)) * 13.0 if talk else 0.0)
-		draw_rect(Rect2(20 + i * 7.4, 82 - a * 0.5, 4, a), UiKit.AMBER)
-	UiKit.text(self, "Lt. Commander", 104, 25, 19, UiKit.AMBER, 0, true); UiKit.lamp(self, Vector2(r.size.x - 26, 25), "green" if talk else "off", 15)
+	var w := UiKit.caps(self, "Lt. Commander", 88, 18, UiKit.BRASS)
+	for i in 14:                                      # voice level
+		var a := 1.0 + (absf(sin(_chirp * 17.0 + i * 1.9)) * 9.0 if talk else 0.0); draw_rect(Rect2(88 + w + 14 + i * 4, 18 - a * 0.5, 1.5, a), Color(UiKit.CREAM, 0.7 if talk else 0.25))
 	if question >= 0:
-		draw_rect(Rect2(104, 149, 346, 3), Color(0, 0, 0, 0.5)); draw_rect(Rect2(104, 149, 346 * clampf(_left / ANSWER_TIME, 0, 1), 3), UiKit.AMBER)
-		UiKit.text(self, str(ceili(_left)), r.size.x - 48, 25, 20, UiKit.AMBER if _left > 5 else UiKit.BAD, 2, true)
+		UiKit.number(self, str(ceili(_left)), size.x - 16, 18, 18, UiKit.CREAM if _left > 4 else UiKit.BAD, 2)
+		draw_rect(Rect2(0, size.y - 2, size.x * clampf(_left / ANSWER_TIME, 0, 1), 2), UiKit.BRASS)

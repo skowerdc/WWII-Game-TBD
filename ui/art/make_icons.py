@@ -1,58 +1,50 @@
-"""Writes the white UI icons as SVG (48 x 48). They are tinted in code. Run: python3 make_icons.py"""
+"""Writes the UI line icons as SVG: 24 grid, one 1.5 stroke, no fills. Tinted in code. Run: python3 make_icons.py"""
 import os
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "icons")
-S = 'fill="none" stroke="#fff" stroke-width="%s" stroke-linecap="round" stroke-linejoin="round"'
-def p(d): return '<path d="%s" fill="#fff"/>' % d
-def s(d, w=4): return '<path d="%s" %s/>' % (d, S % w)
-def c(x, y, r): return '<circle cx="%s" cy="%s" r="%s" fill="#fff"/>' % (x, y, r)
-def o(x, y, r, w=4): return '<circle cx="%s" cy="%s" r="%s" %s/>' % (x, y, r, S % w)
-def r(x, y, w, h, a=1): return '<rect x="%s" y="%s" width="%s" height="%s" rx="%s" fill="#fff"/>' % (x, y, w, h, a)
-def g(t, inner): return '<g transform="%s">%s</g>' % (t, inner)
-RIFLE = p("M1 27 L3 21 L15 21 L18 19 L30 19 L31 20.4 L47 20.4 L47 22.4 L33 22.6 L33 24 L20 24.4 L18 28 L15 28 L15 25 L9 26 L3 30 Z")
-MG = p("M1 28 L2 20 L10 19 L12 17 L27 17 L28 18.5 L47 18.5 L47 21.5 L28 22 L27 24 L17 24 L16 29 L13 29 L13 24 L8 25 L4 29 Z") + r(18, 24, 6, 8) + s("M35 22 L30 35 M35 22 L41 35", 2.6)
-STAR = "M24 5 L29.4 17.8 L43 18.8 L32.6 27.8 L35.8 41.2 L24 34 L12.2 41.2 L15.4 27.8 L5 18.8 L18.6 17.8 Z"
+def c(x, y, r): return "M%g %g a%g %g 0 1 0 %g 0 a%g %g 0 1 0 %g 0" % (x - r, y, r, r, 2 * r, r, r, -2 * r)
+DOT = lambda x, y: "M%g %g h0.01" % (x, y)
 I = {
-"rifleman": g("rotate(-38 24 24) translate(-2.5 -3) scale(1.1)", RIFLE),
-"lmg": g("translate(-1 -2) scale(1.04)", MG),
-"grenadier": r(19, 8, 10, 6) + s("M29 9 L36 13 L36 24", 3) + p("M14 21 C14 15 34 15 34 21 L35 32 C35 41 30 44 24 44 C18 44 13 41 13 32 Z") ,
-"medic": p("M18 6 H30 V18 H42 V30 H30 V42 H18 V30 H6 V18 H18 Z"),
-"sniper": o(24, 24, 14, 3.6) + s("M24 3 V17 M24 31 V45 M3 24 H17 M31 24 H45", 3.4) + c(24, 24, 2.4),
-"supply": p("M6 16 L24 8 L42 16 L24 24 Z M5 19 L22.4 27 V42 L5 34 Z M43 19 L25.6 27 V42 L43 34 Z"),
-"men": p("M8 22 C8 11 15 6 24 6 C33 6 40 11 40 22 L43 25 V28 H5 V25 Z") + p("M12 31 H36 C36 39 31 44 24 44 C17 44 12 39 12 31 Z"),
-"clock": o(24, 24, 18, 4) + s("M24 13 V24 L32 29", 4),
-"troops": c(24, 12, 7) + p("M12 42 V30 C12 23 17 21 24 21 C31 21 36 23 36 30 V42 Z") + c(8, 17, 4.6) + c(40, 17, 4.6) + p("M1 40 V29 C1 25 4 23.5 9 23.5 C9 26 9 38 9 40 Z M47 40 V29 C47 25 44 23.5 39 23.5 C39 26 39 38 39 40 Z"),
-"defense": p("M24 4 L42 10 V23 C42 34 34 41 24 45 C14 41 6 34 6 23 V10 Z"),
-"tech": g("rotate(45 24 24)", p("M20 20 H28 V44 C28 47 20 47 20 44 Z M14 4 V13 L19 18 H29 L34 13 V4 L29 8 V12 H19 V8 Z")),
-"rifles": g("translate(0 -8)", RIFLE) + g("translate(0 12)", RIFLE),
-"vests": p("M12 6 H18 C19 12 29 12 30 6 H36 L38 18 L42 22 V43 H6 V22 L10 18 Z") + '<path d="M24 18 V43 M12 28 H19 M29 28 H36" stroke="#000" stroke-width="2.6" fill="none"/>',
-"trucks": p("M2 12 H28 V33 H2 Z M30 18 H39 L46 26 V33 H30 Z") + '<circle cx="11" cy="36" r="6.5" fill="#fff" stroke="#000" stroke-width="2.4"/><circle cx="37" cy="36" r="6.5" fill="#fff" stroke="#000" stroke-width="2.4"/>',
-"fortify": "".join(r(x, y, 13, 9, 4) for x, y in [(2, 33), (17, 33), (32, 33), (9.5, 22.5), (24.5, 22.5), (17, 12)]),
-"drill": s("M6 40 L24 26 L42 40", 6) + s("M6 27 L24 13 L42 27", 6),
-"optics": p("M9 14 H19 L22 38 C22 44 4 44 4 38 Z M39 14 H29 L26 38 C26 44 44 44 44 38 Z") + r(20, 18, 8, 8) + r(10, 7, 8, 6) + r(30, 7, 8, 6),
-"adrenaline": p("M28 2 L10 27 H21 L17 46 L38 19 H26 Z"),
-"bipod": s("M4 14 H44", 5) + s("M26 16 L12 42 M26 16 L40 42", 4.4) + s("M8 42 H16 M36 42 H44", 4),
-"suppress": "".join(p("M%d %d h13 c4 0 7 3 8 4 c-1 1 -4 4 -8 4 h-13 z" % (x, y)) for x, y in [(4, 8), (20, 20), (4, 32)]) + s("M30 12 H42 M4 24 H14 M30 36 H42", 3),
-"rifle_grenade": g("rotate(-45 24 24)", p("M26 15 H36 C42 15 47 21 47 24 C47 27 42 33 36 33 H26 Z") + r(4, 21.5, 24, 5) + p("M2 14 H9 L15 21 V27 L9 34 H2 Z")),
-"barrage": p("M14 3 h6 v10 l-3 6 l-3 -6 z M28 3 h6 v10 l-3 6 l-3 -6 z") + p("M24 20 L27 30 L37 24 L33 33 L46 36 L36 40 L42 46 H6 L12 40 L2 36 L15 33 L11 24 L21 30 Z"),
-"bandage": g("rotate(-45 24 24)", p("M10 15 H38 C50 15 50 33 38 33 H10 C-2 33 -2 15 10 15 Z") + '<rect x="17" y="17" width="14" height="14" fill="#000" fill-opacity=".55"/>'),
-"rally": p("M8 4 H13 V45 H8 Z") + p("M15 6 C24 2 32 12 43 7 V28 C32 33 24 23 15 27 Z"),
-"smoke": c(16, 30, 11) + c(30, 32, 12) + c(26, 18, 11) + c(38, 24, 7) + c(10, 20, 6),
-"eagle_eye": '<path d="M2 24 C10 11 38 11 46 24 C38 37 10 37 2 24 Z" %s/>' % (S % 4) + c(24, 24, 7),
-"move": p("M24 3 L33 14 H27.5 V20.5 H34 V15 L45 24 L34 33 V27.5 H27.5 V34 H33 L24 45 L15 34 H20.5 V27.5 H14 V33 L3 24 L14 15 V20.5 H20.5 V14 H15 Z"),
-"attack": s("M4 44 L22 26 M12 24 H24 V36", 5.4) + p("M33 3 L35.5 10 L43 6 L40 13.5 L47 17 L39.5 19 L42 27 L34.5 22.5 L30 28 L29 20 L21 19 L27.5 14 L24 7 L31 10 Z"),
-"hold": p("M15 3 H33 L45 15 V33 L33 45 H15 L3 33 V15 Z") + '<path d="M13 21 H35 V27 H13 Z" fill="#000"/>',
-"auto": s("M39 17 A17 17 0 1 0 41 27", 5) + p("M44 6 V21 H29 Z"),
-"control": p("M10 26 C10 14 38 14 38 26 L40 30 H8 Z") + p("M14 33 H34 C34 40 30 44 24 44 C18 44 14 40 14 33 Z") + p("M20 2 H28 V7 H33 L24 14 L15 7 H20 Z"),
-"flag": p("M9 4 H14 V45 H9 Z M16 6 H43 L35 15 L43 24 H16 Z"),
-"radio": r(8, 18, 26, 27, 3) + s("M29 18 V3", 4) + '<circle cx="21" cy="28" r="6" fill="#000"/><path d="M14 39 H28" stroke="#000" stroke-width="3"/>' + s("M36 6 C40 9 40 14 36 17 M41 2 C48 8 48 15 41 21", 3),
-"skull": p("M24 4 C12 4 6 12 6 21 C6 28 10 31 13 33 V40 H35 V33 C38 31 42 28 42 21 C42 12 36 4 24 4 Z") + '<circle cx="16.5" cy="22" r="5" fill="#000"/><circle cx="31.5" cy="22" r="5" fill="#000"/><path d="M24 27 L21 33 H27 Z M20 36 V41 M24 36 V41 M28 36 V41" fill="#000" stroke="#000" stroke-width="1.6"/>',
-"heart": p("M24 43 C8 31 3 24 3 16 C3 5 18 3 24 13 C30 3 45 5 45 16 C45 24 40 31 24 43 Z"),
-"check": s("M8 26 L19 37 L41 12", 7),
-"star": p(STAR), "warning": p("M24 4 L46 43 H2 Z") + '<path d="M24 17 V30 M24 36 V36.5" stroke="#000" stroke-width="5" stroke-linecap="round"/>',
-"home": p("M24 5 L45 22 L41 26 L24 12 L7 26 L3 22 Z M10 27 L24 16 L38 27 V43 H28 V31 H20 V43 H10 Z"),
+# roles
+"rifleman": "M3 20 L6.5 16.5 L20.5 2.8 M6.5 16.5 L9.5 19.5 M10.5 12.6 L13 15 M3 20 L5 21.8 L9.5 19.5 L16 11",
+"lmg": "M2 11 H16 M16 10 H22 M2 11 V14.5 L5 13.5 H9 M9 13.5 L10 17 H12.5 L13 13.5 M16 11 L14 20 M16 11 L19.5 20",
+"grenadier": "M9 9.5 h6 a4 4 0 0 1 1.5 3 v3 a4.5 5 0 0 1 -9 0 v-3 a4 4 0 0 1 1.5 -3 M10 9.5 V6.5 H14 V9.5 M14 7 L18 8.5 V13 M7.6 14 H16.4",
+"medic": "M9 3.5 H15 V9 H20.5 V15 H15 V20.5 H9 V15 H3.5 V9 H9 Z",
+"sniper": c(12, 12, 7) + " M12 2 V9 M12 15 V22 M2 12 H9 M15 12 H22",
+# state
+"supply": "M3.5 7.5 L12 3.5 L20.5 7.5 V16.5 L12 20.5 L3.5 16.5 Z M3.5 7.5 L12 11.5 L20.5 7.5 M12 11.5 V20.5",
+"men": "M4 13.5 C4 7.5 7.5 5 12 5 C16.5 5 20 7.5 20 13.5 L21.5 15.5 H2.5 Z M7 15.5 C7 19 9 20.5 12 20.5 C15 20.5 17 19 17 15.5",
+"clock": c(12, 12, 8.5) + " M12 7 V12 L15.5 14",
+"troops": c(12, 7, 3) + " M6 20 V17 C6 13.5 8.5 12.5 12 12.5 C15.5 12.5 18 13.5 18 17 V20 M4.5 6.5 a2.2 2.2 0 1 0 2 3.4 M19.5 6.5 a2.2 2.2 0 1 1 -2 3.4 M2 17 V15 C2 13.5 3 12.8 4.5 12.8 M22 17 V15 C22 13.5 21 12.8 19.5 12.8",
+"defense": "M12 3 L19.5 5.8 V11.5 C19.5 16.2 16.2 19.3 12 21 C7.8 19.3 4.5 16.2 4.5 11.5 V5.8 Z",
+"tech": "M14.5 6.5 a4.2 4.2 0 0 1 5.2 -2.6 L17 6.6 L17.4 9 L19.8 9.4 L21.5 7.2 a4.2 4.2 0 0 1 -5.6 4.4 L7.2 20.3 a2 2 0 0 1 -3 -3 L12.9 8.6 a4.2 4.2 0 0 1 1.6 -2.1",
+"flag": "M6 3 V21.5 M6 4 H18.5 L16 8.2 L18.5 12.5 H6",
+"home": "M3.5 11 L12 4 L20.5 11 M6 9 V20 H18 V9 M10 20 V14 H14 V20",
+"check": "M5 12.5 L10 17.5 L19.5 7",
+"warning": "M12 4 L21.5 20 H2.5 Z M12 10 V14.5 " + DOT(12, 17.2),
+"radio": "M5 9 H16 V21 H5 Z M14 9 V2.5 M8 17.5 H13 " + c(10.5, 13, 1.7) + " M18 5 a4 4 0 0 1 0 5 M20.5 3 a7 7 0 0 1 0 9",
+"optics": "M4 8.5 H9 L10.5 18.5 a3.7 2.3 0 0 1 -7.8 0 Z M20 8.5 H15 L13.5 18.5 a3.7 2.3 0 0 0 7.8 0 Z M9.7 12.5 H14.3 M5 5.5 H8.4 V8.5 M15.6 8.5 V5.5 H19",
+"keys": "M3 6.5 H21 V17.5 H3 Z M7 14.3 H17 " + " ".join(DOT(x, 10) for x in (6.5, 10.2, 13.8, 17.5)),
+"sound": "M4 9.5 H7.5 L12 5.5 V18.5 L7.5 14.5 H4 Z M15 9 a4.5 4.5 0 0 1 0 6 M17.8 6.5 a8.5 8.5 0 0 1 0 11",
+"quit": "M13 4 H5 V20 H13 M10 12 H21 M17 8 L21 12 L17 16",
+"play": "M7 4.5 L19 12 L7 19.5 Z",
+# orders
+"move": "M12 3 V21 M3 12 H21 M9 6 L12 3 L15 6 M9 18 L12 21 L15 18 M6 9 L3 12 L6 15 M18 9 L21 12 L18 15",
+"attack": c(14, 10, 6.5) + " M14 1.5 V6 M22.5 10 H18 M14 18.5 V14 M3 21 L13 11 M3 21 V17 M3 21 H7",
+"hold": "M8.5 3.5 H15.5 L20.5 8.5 V15.5 L15.5 20.5 H8.5 L3.5 15.5 V8.5 Z M8 12 H16",
+"auto": "M19.5 9 A8 8 0 1 0 20 13.5 M20 3.8 V9 H14.8",
+"control": "M5 16.5 C5 11.5 8 9.5 12 9.5 C16 9.5 19 11.5 19 16.5 L20.5 18.5 H3.5 Z M12 2 V6.5 M9.5 4.5 L12 7 L14.5 4.5 M8 18.5 C8 20.5 9.5 21.5 12 21.5 C14.5 21.5 16 20.5 16 18.5",
+# skills
+"adrenaline": "M13.5 2.5 L5.5 13.5 H11.5 L10.5 21.5 L18.5 10.5 H12.5 Z",
+"bipod": "M2.5 7 H21.5 M12 7 L6 20 M12 7 L18 20 M4 20 H8 M16 20 H20",
+"suppress": "M12 5 H16 L20.5 7 L16 9 H12 Z M4 7 H9 M7 10.5 H11 L15.5 12.5 L11 14.5 H7 Z M18 12.5 H21 M2.5 12.5 H4.5 M12 16 H16 L20.5 18 L16 20 H12 Z M4 18 H9",
+"barrage": "M8 2.5 V8.5 M8 8.5 L6 6.2 M8 8.5 L10 6.2 M16 2.5 V8.5 M16 8.5 L14 6.2 M16 8.5 L18 6.2 M3 20.5 H21 M6 20.5 L5 16.5 L8.5 17.5 L10 13 L12 16 L14 13 L15.5 17.5 L19 16.5 L18 20.5",
+"bandage": "M8 5.5 L18.5 16 a3 3 0 0 1 -4.2 4.2 L3.8 9.7 A3 3 0 0 1 8 5.5 M9.2 15.1 L13.4 10.9 " + DOT(11.2, 12.9),
+"rally": "M6 3 V21.5 M6 4.5 C10 2.5 13 7 19 4.5 V13 C13 15.5 10 11 6 13",
+"smoke": "M7 18.5 a4 4 0 0 1 -.6 -8 a5.5 5.5 0 0 1 10.4 -1.8 a4.9 4.9 0 0 1 .7 9.8 Z M8 21.5 H16",
+"eagle_eye": "M2.5 12 C6.5 5.5 17.5 5.5 21.5 12 C17.5 18.5 6.5 18.5 2.5 12 Z " + c(12, 12, 3),
+"rifle_grenade": "M13.5 5.5 L18.5 10.5 M13.5 5.5 C15.5 3.5 19 2.8 21 3 C21.2 5 20.5 8.5 18.5 10.5 M13.5 5.5 L12 9.5 L14.5 12 L18.5 10.5 M13.2 10.8 L6 18 M4 14.5 V20 H9.5 M4 20 L8.5 15.5",
 }
-I["frag"] = I["grenadier"] + '<path d="M14 28 H34 M14 35 H34 M21 18 V43 M27.5 18 V43" stroke="#000" stroke-width="1.8" fill="none"/>'
-I["grenadier"] = I["rifle_grenade"]
+I["frag"] = I["grenadier"]; I["grenadier"] = I["rifle_grenade"]
 PARAMS = """[remap]
 
 importer="texture"
@@ -65,9 +57,17 @@ mipmaps/generate=true
 process/fix_alpha_border=true
 process/premult_alpha=false
 detect_3d/compress_to=0
-svg/scale=2.0
+svg/scale=4.0
 """
-for k, v in I.items():
+for k, d in I.items():
 	f = os.path.join(OUT, k + ".svg")
-	open(f, "w").write('<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">%s</svg>\n' % v)
+	open(f, "w").write('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="%s" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>\n' % d)
 	if not os.path.exists(f + ".import"): open(f + ".import", "w").write(PARAMS)
+# pictures that are drawn smaller than they are need mipmaps too
+A = os.path.dirname(OUT)
+for d in ("portraits", "weapons", "buildings", "."):
+	for n in sorted(os.listdir(os.path.join(A, d))):
+		if n.endswith((".png", ".jpg")):
+			f = os.path.join(A, d, n) + ".import"
+			t = open(f).read() if os.path.exists(f) else PARAMS.replace("svg/scale=4.0\n", "")
+			open(f, "w").write(t.replace("mipmaps/generate=false", "mipmaps/generate=true"))
