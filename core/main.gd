@@ -93,6 +93,23 @@ func _to_command(instant: bool) -> void:
 	Events.view_changed.emit(mode)
 func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed(&"drop_in") and mode == &"soldier" and _switched > .3 and _dead_wait <= 0.0 and not pc.blocked: Match.issue(Match.player_side, &"release"); get_viewport().set_input_as_handled()
+var _spot_t := 0.0
+var _spot_until := {}
+## Fog of war: enemies show in command view only while one of your men can see or hear them.
+func _physics_process(dt: float) -> void:
+	if not Match.running: return
+	_spot_t -= dt
+	if _spot_t > 0.0: return
+	_spot_t = .25
+	var mine := Match.living(Match.player_side); var t := Ballistics.now()
+	for s in Match.soldiers:
+		if s.side == Match.player_side: s.spotted = true; continue
+		var id: int = s.get_instance_id(); var reach := 78.0 * (1.3 if Match.has_upgrade(Match.player_side, &"optics") else 1.0) * (.7 if s.crouched else 1.0)
+		for f in mine:
+			var d: float = f.global_position.distance_to(s.global_position)
+			if (s.since_shot < 1.5 and d < 130.0) or (d < reach and (d < 12.0 or f.can_see(s.chest_pos()))): _spot_until[id] = t + 2.5; break
+		s.spotted = _spot_until.get(id, 0.0) > t
+		if s.rig: s.rig.visible = s.spotted or mode != &"command" or "--auto" in OS.get_cmdline_user_args()
 func _process(dt: float) -> void:
 	if pc == null or command == null: return
 	_switched += dt
@@ -105,6 +122,7 @@ func _process(dt: float) -> void:
 		_swoop = minf(1.0, _swoop + dt / SWOOP); var k := smoothstep(0.0, 1.0, _swoop)
 		var to := pc.cam.global_transform if mode == &"soldier" else command.camera_transform()
 		var to_fov: float = pc.fov if mode == &"soldier" else command.camera.fov
-		pc.cam.global_transform = Transform3D(_from.basis.orthonormalized().slerp(to.basis.orthonormalized(), k), _from.origin.lerp(to.origin, 1.0 - pow(1.0 - k, 1.6)))
+		var a := _from.basis.get_euler(); var b := to.basis.get_euler()   # turn without rolling the horizon
+		pc.cam.global_transform = Transform3D(Basis.from_euler(Vector3(lerpf(a.x, b.x, k), lerp_angle(a.y, b.y, k), 0)), _from.origin.lerp(to.origin, 1.0 - pow(1.0 - k, 1.6)))
 		pc.cam.fov = lerpf(_from_fov, to_fov, k)
 		if _swoop >= 1.0 and mode == &"command": command.camera.make_current()

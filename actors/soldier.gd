@@ -25,6 +25,7 @@ var hp := Defs.MAX_HP
 var max_hp := Defs.MAX_HP
 var alive := true
 var is_player := false
+var spotted := false              ## the player's side can see this soldier (always true for own men)
 var lane := 1
 var order := {"kind": &"auto", "pos": Vector3.ZERO, "target": null}
 var weapon: StringName

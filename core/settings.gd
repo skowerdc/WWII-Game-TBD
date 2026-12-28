@@ -7,7 +7,7 @@ var v := {
 	&"quality": 2, &"gore": true, &"sens_hip": 1.0, &"sens_ads": 0.7, &"sens_scope": 0.45, &"sens_command": 1.0,
 	&"invert_y": false, &"ads_toggle": false, &"crouch_toggle": true, &"sprint_toggle": false, &"fov": 70.0,
 	&"vol_master": 0.8, &"vol_sfx": 1.0, &"vol_ui": 0.8, &"vsync": true, &"fullscreen": true, &"fps_cap": 0, &"show_fps": false,
-	&"hit_markers": false, &"headshot_sound": false, &"kill_feed": false, &"camera_shake": 1.0,
+	&"hit_markers": false, &"headshot_sound": false, &"kill_feed": false, &"camera_shake": 1.0, &"ads_dot": false,
 }
 const ACTIONS := {  ## action: [label, default]. "m1" style = mouse button
 	&"move_forward": ["Move forward", KEY_W], &"move_back": ["Move back", KEY_S], &"move_left": ["Move left", KEY_A], &"move_right": ["Move right", KEY_D],
@@ -16,6 +16,14 @@ const ACTIONS := {  ## action: [label, default]. "m1" style = mouse button
 	&"skill_1": ["Skill 1", KEY_3], &"skill_2": ["Skill 2", KEY_4], &"hq_menu": ["HQ radio menu", KEY_TAB], &"drop_in": ["Take control / back to command", KEY_F],
 	&"radio_yes": ["Radio: yes", KEY_Y], &"radio_no": ["Radio: no", KEY_N], &"pause": ["Pause", KEY_ESCAPE],
 }
+## Gamepad layout (Steam Deck). Buttons by JoyButton, axes as [JoyAxis, sign].
+const PAD := {
+	&"move_forward": [JOY_AXIS_LEFT_Y, -1], &"move_back": [JOY_AXIS_LEFT_Y, 1], &"move_left": [JOY_AXIS_LEFT_X, -1], &"move_right": [JOY_AXIS_LEFT_X, 1],
+	&"look_up": [JOY_AXIS_RIGHT_Y, -1], &"look_down": [JOY_AXIS_RIGHT_Y, 1], &"look_left": [JOY_AXIS_RIGHT_X, -1], &"look_right": [JOY_AXIS_RIGHT_X, 1],
+	&"fire": [JOY_AXIS_TRIGGER_RIGHT, 1], &"ads": [JOY_AXIS_TRIGGER_LEFT, 1],
+	&"sprint": JOY_BUTTON_LEFT_STICK, &"crouch": JOY_BUTTON_B, &"jump": JOY_BUTTON_A, &"reload": JOY_BUTTON_X, &"shoulder": JOY_BUTTON_RIGHT_STICK,
+	&"skill_1": JOY_BUTTON_LEFT_SHOULDER, &"skill_2": JOY_BUTTON_RIGHT_SHOULDER, &"hq_menu": JOY_BUTTON_BACK, &"drop_in": JOY_BUTTON_Y,
+	&"radio_yes": JOY_BUTTON_DPAD_UP, &"radio_no": JOY_BUTTON_DPAD_DOWN, &"pause": JOY_BUTTON_START}
 var binds := {}
 func _init() -> void:
 	for a in ACTIONS: binds[a] = ACTIONS[a][1]
@@ -24,6 +32,7 @@ func _init() -> void:
 		for k in v: v[k] = c.get_value("settings", k, v[k])
 		for a in binds: binds[a] = c.get_value("binds", a, binds[a])
 	for a in binds: _apply_bind(a)
+	for a in PAD: if not binds.has(a): _add_pad(a)
 func _ready() -> void: apply_display()
 func g(k: StringName): return v[k]
 func put(k: StringName, val) -> void:
@@ -48,6 +57,14 @@ func _apply_bind(a: StringName) -> void:
 	if b is String: e = InputEventMouseButton.new(); e.button_index = int(b.substr(1))
 	else: e = InputEventKey.new(); e.physical_keycode = b
 	InputMap.action_add_event(a, e)
+	_add_pad(a)
+func _add_pad(a: StringName) -> void:
+	if not InputMap.has_action(a): InputMap.add_action(a, 0.15)
+	if not PAD.has(a): return
+	var p = PAD[a]; var e: InputEvent
+	if p is Array: e = InputEventJoypadMotion.new(); e.axis = p[0]; e.axis_value = p[1]
+	else: e = InputEventJoypadButton.new(); e.button_index = p
+	e.device = -1; InputMap.action_add_event(a, e)
 func save() -> void:
 	var c := ConfigFile.new()
 	for k in v: c.set_value("settings", k, v[k])
@@ -55,7 +72,7 @@ func save() -> void:
 	c.save(PATH)
 func apply_display() -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(v[&"vol_master"], 0.0001)))
-	if DisplayServer.get_name() == "headless" or OS.has_feature("editor") and "--windowed" in OS.get_cmdline_args(): return
+	if DisplayServer.get_name() == "headless": return
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if v[&"vsync"] else DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = v[&"fps_cap"]
-	if not "--windowed" in OS.get_cmdline_args(): DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if v[&"fullscreen"] else DisplayServer.WINDOW_MODE_WINDOWED)
+	if not "windowed" in OS.get_cmdline_user_args(): DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if v[&"fullscreen"] else DisplayServer.WINDOW_MODE_WINDOWED)
