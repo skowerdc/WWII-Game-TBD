@@ -51,7 +51,6 @@ func _physics_process(dt: float) -> void:
 func _take(side: int) -> void:
 	owner_side = side; _truck = 12.0
 	Events.point_captured.emit(id, side)
-	Sfx.play(&"capture", global_position + Vector3.UP * 2.0)
 
 func _supply(dt: float) -> void:
 	_truck -= dt

@@ -1,0 +1,5 @@
+Copyright 2010 The Bangers Project Authors (https://github.com/googlefonts/bangers)
+
+None
+
+None

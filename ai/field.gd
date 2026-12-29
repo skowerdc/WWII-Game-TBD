@@ -7,6 +7,8 @@ static var nav_left := 0
 static var cover_left := 0
 static var claims := {}                          ## soldier instance id -> cover position
 static var spotted := {}                         ## enemy instance id -> time last seen by anyone on the other side
+static var seen_at := {}                         ## enemy instance id -> where that was
+static var skills := [0, 0]                      ## statistics for tests
 static var _lane_d: Array = []                   ## cumulative distance per lane, US to DE
 static var profile := false
 static var usec := 0                             ## brain time, summed while profile is on
@@ -15,7 +17,7 @@ static var stuck_events := 0                     ## statistics for tests
 static func now() -> float: return Engine.get_physics_frames() / float(Engine.physics_ticks_per_second)
 static func reset() -> void:
 	_frame = -1; men = [[], []]; pos = [PackedVector3Array(), PackedVector3Array()]
-	claims.clear(); spotted.clear(); blocks.clear(); stuck_events = 0; stuck_at.clear()
+	claims.clear(); spotted.clear(); seen_at.clear(); skills = [0, 0]; Squad.total = {"flanks": 0, "assaults": 0, "withdrawals": 0}; blocks.clear(); stuck_events = 0; stuck_at.clear()
 static func refresh() -> void:
 	var f := Engine.get_physics_frames()
 	if f == _frame: return
@@ -28,7 +30,7 @@ static func refresh() -> void:
 	men = [a, b]; pos = [pa, pb]
 	if f % 15 == 0:
 		if claims.size() > 60 or spotted.size() > 80:
-			claims.clear(); spotted.clear()
+			claims.clear(); spotted.clear(); seen_at.clear()
 static func count_near(side: int, p: Vector3, r: float) -> int:
 	var n := 0; var r2 := r * r
 	for q in pos[side]:

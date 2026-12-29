@@ -13,7 +13,7 @@ uniform float cloud = 0.4;
 uniform float stars = 0.0;
 uniform float murk = 0.0;       // how much fog hides the sky
 uniform float flash = 0.0;
-uniform float wind = 1.0;
+uniform float drift = 0.0;      // how far the clouds have moved, added up so a change of wind never makes them jump
 void sky() {
 	float y = max(EYEDIR.y, 0.0);
 	vec3 c = mix(horizon, top, pow(smoothstep(0.0, 0.70, y), 0.55));
@@ -26,7 +26,7 @@ void sky() {
 		c += vec3(0.85, 0.9, 1.0) * (smoothstep(0.9994, 0.9997, dot(EYEDIR, moon_dir)) * 1.2 + pow(max(dot(EYEDIR, moon_dir), 0.0), 300.0) * 0.25) * stars;
 	}
 	// two layers of cloud with hard, painted edges
-	vec2 p = EYEDIR.xz / (y + 0.16); float t = TIME * 0.0012 * wind;
+	vec2 p = EYEDIR.xz / (y + 0.16); float t = drift;
 	float a = texture(noise, p * 0.019 + t).r * 0.74 + texture(noise, p * 0.066 + t * 1.7 + 0.3).g * 0.26;
 	float b = texture(noise, (p + sun_dir.xz * 0.45) * 0.019 + t).r * 0.74 + texture(noise, (p + sun_dir.xz * 0.45) * 0.066 + t * 1.7 + 0.3).g * 0.26;
 	float lo = mix(0.70, 0.30, cloud); float m = smoothstep(lo, lo + 0.17, a) * smoothstep(0.0, 0.14, y);

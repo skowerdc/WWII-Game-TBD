@@ -127,7 +127,7 @@ func _paint(dt: float) -> void:
 	env.fog_light_color = fogc; env.fog_light_energy = 1.0; env.fog_density = haze * down
 	var ad := sun.global_basis.z
 	for a in [[&"top", top * dim], [&"horizon", hor * dim], [&"glow", p[7] * (1.0 - cover * .8)], [&"cloud_lit", p[8].lerp(grey * 1.15, cover * .8) * dim], [&"cloud_dark", p[9].lerp(grey * .48, cover * .8) * dim], [&"fog", fogc],
-		[&"sun_dir", ad if not night else Vector3(0, -1, 0)], [&"moon_dir", ad], [&"cloud", cloud], [&"stars", Weather.dark * (1.0 - cover)], [&"murk", clampf(haze * 16.0 + Weather.density(Vector3(_eye.x, 2.0, _eye.z)) * 5.0 * (1.0 - _k) - .10, 0, .96)], [&"flash", fl], [&"wind", w.wind]]: _sky.set_shader_parameter(a[0], a[1])
+		[&"sun_dir", ad if not night else Vector3(0, -1, 0)], [&"moon_dir", ad], [&"cloud", cloud], [&"stars", Weather.dark * (1.0 - cover)], [&"murk", clampf(haze * 16.0 + Weather.density(Vector3(_eye.x, 2.0, _eye.z)) * 5.0 * (1.0 - _k) - .10, 0, .96)], [&"flash", fl], [&"drift", _clouds]]: _sky.set_shader_parameter(a[0], a[1])
 	_mist_quad.visible = w.bank > .002 or _warm; _mist.set_shader_parameter(&"drift", Weather.drift); _mist.set_shader_parameter(&"bank", w.bank * lerpf(1.0, .95, _k)); _ink.set_shader_parameter(&"haze", haze * down); _mist.set_shader_parameter(&"fog_col", fogc)
 	_mist.set_shader_parameter(&"sun_col", lc * (.5 if h > -2.0 else .12) * (1.0 - cover * .8)); _mist.set_shader_parameter(&"sun_dir", ad); _ink.set_shader_parameter(&"high", _k)
 	_ink.set_shader_parameter(&"shade", lerpf(.085, .030, Weather.dark)); _ink.set_shader_parameter(&"ink_col", Color(.030, .024, .022).lerp(Color(.010, .014, .024), Weather.dark))
@@ -137,6 +137,7 @@ func _paint(dt: float) -> void:
 	RenderingServer.global_shader_parameter_set(&"wind_push", w.wind); RenderingServer.global_shader_parameter_set(&"wet", smoothstep(0.0, .6, w.rain))
 	_rain.visible = w.rain > .02 or _warm; _rain_mat.set_shader_parameter(&"amount", w.rain); _rain_mat.set_shader_parameter(&"lean", Vector2(.09, .035) * (1.0 + float(w.wind))); _rain_mat.set_shader_parameter(&"col", fogc.lerp(Color(.8, .86, .92), .35) * lerpf(1.0, .8, Weather.dark))
 
+var _clouds := randf()               ## how far the clouds have drifted
 func _haze(dt: float, c: Camera3D) -> void:
 	for k in Weather.powder: if not _shown.has(k): _shown[k] = [0.0, Weather.powder[k][1]]
 	var l := []; var at := c.global_position - c.global_basis.z * lerpf(10.0, 60.0, _k)
@@ -162,7 +163,7 @@ func _process(dt: float) -> void:
 	for i in range(_thunder.size() - 1, -1, -1):
 		_thunder[i] -= dt
 		if _thunder[i] <= 0.0: _thunder.remove_at(i); Sfx.thunder()
-	_haze(dt, c); _paint(dt); Sfx.weather(Weather.now.rain, Weather.now.wind)
+	_clouds += dt * .00028 * (.5 + float(Weather.now.wind)); _haze(dt, c); _paint(dt); Sfx.weather(Weather.now.rain, Weather.now.wind)
 	var t := Time.get_ticks_msec() * .001; var e := lerpf(.7, 2.3, Weather.dark)
 	for f in _fires: if f[1].visible: f[1].light_energy = e * (.78 + .16 * sin(t * 11.0 + f[2]) + .12 * sin(t * 23.0 + f[2] * 3.0))
 	_slow -= dt

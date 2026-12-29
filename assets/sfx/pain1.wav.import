@@ -2,7 +2,7 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://cxmisst20kuh5"
+uid="uid://j0n0moqyp1tf"
 path="res://.godot/imported/pain1.wav-8323416cf5848ec06c69d683f8258e2e.sample"
 
 [deps]
@@ -21,4 +21,4 @@ edit/normalize=false
 edit/loop_mode=0
 edit/loop_begin=0
 edit/loop_end=-1
-compress/mode=2
+compress/mode=0

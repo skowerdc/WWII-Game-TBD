@@ -2,7 +2,7 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://c38rwgp1hqki6"
+uid="uid://doapybgkocguw"
 path="res://.godot/imported/flesh2.wav-bc20636923be85ec647d8721e516c46d.sample"
 
 [deps]
@@ -21,4 +21,4 @@ edit/normalize=false
 edit/loop_mode=0
 edit/loop_begin=0
 edit/loop_end=-1
-compress/mode=2
+compress/mode=0

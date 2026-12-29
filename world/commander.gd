@@ -90,7 +90,7 @@ class Gun extends RefCounted:
 		if who and who.side == o.side: _wait = 0.5; return       # never through our own men
 		var end := from + dir * stop
 		if Fx.has_method(&"tracer"): Fx.call(&"tracer", from, end)
-		Sfx.play(&"shot_lmg" if k.sound == "lmg" else &"shot_smg", from)
+		Sfx.shot(self, [&"bar", &"mg42"][o.side] if k.sound == "lmg" else [&"m1911a1", &"p38"][o.side], from)
 		target.suppression = minf(1.0, target.suppression + 0.06)
 		if who == null: return
 		Fx.blood(z.pos, dir, k.dmg, who)

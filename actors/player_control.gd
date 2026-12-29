@@ -24,6 +24,7 @@ var _t := 0.0
 var _want_slot := -1
 var _origin := Vector3.ZERO
 const SENS := 0.0022
+var _dip_now := 0.0
 
 func _ready() -> void:
 	process_physics_priority = -10
@@ -51,7 +52,8 @@ func _on_fired() -> void:
 	var k: float = soldier.wpn.kick * (0.35 if soldier.deployed else 1.0) * (0.75 if soldier.crouched else 1.0)
 	_recoil += Vector2(randf_range(-.35, .35) * k, k * .62)
 	shake(k * .09)
-func _on_landed() -> void: shake(.12)
+func _on_landed() -> void: _dip = minf(.16, soldier.land_speed * .02); shake(clampf(soldier.land_speed * .016 - .02, 0.0, .3))
+var _dip := 0.0                    ## the camera sinks with the knees on landing
 func _on_hit(s, _a, _z, amount: float) -> void:
 	if s == soldier: shake(clampf(amount / 90.0, .15, .6)); _recoil += Vector2(randf_range(-1, 1), randf_range(-.4, .8))
 
@@ -138,7 +140,8 @@ func view(dt: float) -> Transform3D:
 	_h = lerpf(_h, lerpf(1.58, 1.12, smoothstep(0, 1, soldier.crouch_amount)), 1.0 - exp(-14.0 * dt))
 	_shoulder = lerpf(_shoulder, shoulder, 1.0 - exp(-12.0 * dt))
 	var b := Basis.from_euler(Vector3(pitch, yaw, 0))
-	var pivot := _origin + Vector3.UP * _h
+	_dip_now = lerpf(_dip_now, _dip, 1.0 - exp(-22.0 * dt)); _dip = lerpf(_dip, 0.0, 1.0 - exp(-9.0 * dt))
+	var pivot := _origin + Vector3.UP * (_h - _dip_now)
 	var side := lerpf(.52, .56, a) * _shoulder
 	var back := lerpf(1.85 + (.25 if soldier.sprinting else 0.0), 1.28, a)
 	var want_side := pivot + Basis(Vector3.UP, yaw) * Vector3(side, .06, 0)

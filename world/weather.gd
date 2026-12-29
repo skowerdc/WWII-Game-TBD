@@ -13,7 +13,7 @@ const NEXT := {  ## what may follow, likelier ones listed twice
 	&"fog": [&"haze", &"clear", &"overcast"], &"rain": [&"storm", &"overcast", &"fog"], &"storm": [&"rain", &"overcast"]}
 const SAY := {&"fog": "Fog banks moving in from the west, sir. Use them, they hide us too.", &"rain": "Rain coming down. Keep an eye out.", &"storm": "Storm's on top of us. Can't hear a thing out here.", &"clear": "Sky's clearing. We can see again, and so can they."}
 const START_HOUR := 17.6
-const HOURS_PER_SEC := 0.8 / 60.0    ## a whole day passes in one 30 minute match
+const HOURS_PER_SEC := 0.27 / 60.0   ## about eight hours pass in one 30 minute match
 const FADE := 28.0                   ## seconds from one weather to the next
 const TILE := 620.0                  ## metres covered by the fog bank pattern
 const SEEN := 2.3                    ## a shape is lost once this much light has been eaten (about 90 percent)
@@ -122,6 +122,11 @@ static func powder_between(a: Vector3, b: Vector3) -> float:
 		if v and p.y - v[1] < 4.0: s += v[0]
 	return s / n * l * .30
 static func hides(a: Vector3, b: Vector3, loud := false) -> bool: return murk(a, b) > SEEN * (1.45 if loud else 1.0)
+## How badly the air, the dark and the rain spoil a man's aim: 0 clear, 1 barely a shape. Soldiers shoot worse with it, they do not just stop seeing.
+static func blur(a: Vector3, b: Vector3) -> float:
+	var n := 0.0
+	if dark > .05: n = dark * .6 * smoothstep(6.0, 60.0, a.distance_to(b)); for f in fires: if f.distance_squared_to(b) < 120.0: n *= .3; break
+	return clampf(murk(a, b) / SEEN + n + (float(now.rain) * .22 if not now.is_empty() else 0.0), 0.0, 1.4)
 ## Night shortens sight, except toward men lit by a fire.
 static func night_reach(at: Vector3) -> float:
 	if dark < .05: return 1.0

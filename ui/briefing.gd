@@ -36,7 +36,7 @@ func _fill() -> void:
 	# right: the keys
 	var r := VBoxContainer.new(); r.custom_minimum_size.x = 420; r.add_theme_constant_override(&"separation", 6); _body.add_child(r)
 	r.add_child(SectionHead.make("As commander", 30))
-	_keys(r, ["Drag"], "Select men"); _keys(r, ["RMB"], "Move or attack"); _keys(r, ["Wheel"], "Zoom"); _keys(r, [k.call(&"drop_in")], "Become that soldier"); _keys(r, [k.call(&"hq_menu")], "HQ: lanes, men, upgrades"); _keys(r, [k.call(&"radio_yes"), k.call(&"radio_no")], "Answer the Lt.")
+	_keys(r, ["Drag"], "Select men"); _keys(r, ["RMB"], "Push here, or move the selected"); _keys(r, ["Wheel"], "Zoom"); _keys(r, [k.call(&"drop_in")], "Become that soldier"); _keys(r, [k.call(&"hq_menu")], "HQ: lanes, men, upgrades"); _keys(r, [k.call(&"radio_yes"), k.call(&"radio_no")], "Answer the Lt.")
 	r.add_child(SectionHead.make("As soldier", 38))
 	_keys(r, [k.call(&"move_forward"), k.call(&"move_left"), k.call(&"move_back"), k.call(&"move_right")], "Move"); _keys(r, [Settings.bind_text(&"ads"), Settings.bind_text(&"fire")], "Aim, fire"); _keys(r, [k.call(&"sprint"), k.call(&"crouch"), k.call(&"jump")], "Sprint, crouch, climb")
 	_keys(r, [k.call(&"reload"), k.call(&"primary"), k.call(&"sidearm")], "Reload, rifle, pistol"); _keys(r, [k.call(&"skill_1"), k.call(&"skill_2")], "Class gear, class power"); _keys(r, [k.call(&"drop_in")], "Back to command")

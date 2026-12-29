@@ -12,6 +12,9 @@ var _id := 0
 var _check := 0.0
 var _trucks: Array = []                          ## positions of trucks lost lately
 var _alerts := {}
+var goal := -9                                   ## what the player was told to take or hold: point id, -1 enemy HQ, -9 nothing yet
+var _goal_t := -99.0
+var _hold := false
 var _offered := {}                              ## upgrade -> times suggested
 
 func truck_lost(p: Vector3) -> void: _trucks.append([AiField.now(), p])
@@ -46,7 +49,29 @@ func step(dt: float) -> void:
 	if _check > 0.0: return
 	_check = 1.5
 	_alert()
+	_command()
 	if is_instance_valid(Match.player_soldier) and AiField.now() - _last >= GAP: _report()
+
+## The Lt. passes on orders: one clear objective for the player, and men sent to do it with him.
+func _command() -> void:
+	var ps = Match.player_soldier; var now := AiField.now()
+	if not is_instance_valid(ps) or not ps.alive: goal = -9; return
+	var p: Vector3 = ps.global_position
+	for id in d.threats:                              # something of ours nearby is about to fall
+		if id < 0 or id == goal or d.threats[id] < 2 or Defs.POINTS[id].pos.distance_to(p) > 130.0 or now - _goal_t < 25.0: continue
+		if AiField.count_near(d.side, Defs.POINTS[id].pos, 40.0) >= d.threats[id]: continue
+		_order(id, true, _pick(["New orders. They're hitting %s. Get back there and hold it.", "Change of plan. %s is about to fall, cover it now."]) % _the(id)); return
+	if goal >= 0 and d._point(goal).owner_side == d.side and not d.threats.has(goal):
+		var done := goal; goal = -9; _goal_t = now
+		Events.radio.emit(_cap(_pick(["%s is ours. Good work. Stand by for orders.", "%s is secured. Catch your breath, more to come."]) % _the(done))); return
+	if goal != -9 and now - _goal_t < 200.0: return
+	if now - _goal_t < 9.0: return
+	var id: int = d._choose(p, Vector3.ZERO); if id == goal: _goal_t = now; return
+	_order(id, false, _pick(["Orders from HQ: take %s. I'm sending men with you.", "You're moving on %s. A squad goes with you, stay low.", "Next one is %s. Lead on, they'll cover you."]) % ("their HQ" if id == -1 else _the(id)))
+func _order(id: int, hold: bool, text: String) -> void:
+	goal = id; _hold = hold; _goal_t = AiField.now(); _last = _goal_t; Events.radio.emit(_cap(text)); d.push(d.objective_pos(id), [], 5, true)
+func joined(id: int, n: int) -> void:
+	if n > 1 and id != goal: goal = id; _goal_t = AiField.now(); _say("with%d" % id, _pick(["%d men with you. Moving on %s.", "%d rifles on your flanks. We go for %s."]) % [n, d.objective_name(id)])
 
 ## Map pings for both views.
 func _alert() -> void:
@@ -98,7 +123,7 @@ func _shift(from: int, to: int) -> void:
 	Match.issue(d.side, &"set_lane", {"lane": from, "value": d.st.lanes[from] - part}); Match.issue(d.side, &"set_lane", {"lane": to, "value": d.st.lanes[to] + part})
 	var n := 0
 	for s in d.men.keys():
-		if n < 2 and not s.is_player and d.men[s].lane == from and d.men[s].state != &"push": d.move_to_lane(s, to); n += 1
+		if n < 2 and not s.is_player and d.men[s].lane == from and d.men[s].state == &"gather": d.move_to_lane(s, to); n += 1
 func _guard(p: Vector3) -> void: d.tasks.append({"pos": p, "until": AiField.now() + 150.0, "men": []})
 func _all_home() -> void:
 	for s in d.men: d.men[s].state = &"gather"; d.men[s].since = AiField.now()

@@ -47,6 +47,7 @@ func points_held(side: int) -> int:
 func has_upgrade(side: int, id: StringName) -> bool: return id in sides[side].upgrades
 ## Commands: set_priority{key,value} set_mix{role,value} set_lane{lane,value} set_stance{value}
 ## choose_upgrade{id} order{units,kind,pos,target} radio_answer{id,yes} possess{unit} release{}
+## push{pos,units}: take a place together. Without units the nearest free men go.
 ## order kinds: &"move" &"attack_move" &"hold" &"auto" (auto returns the unit to its lane)
 func issue(side: int, cmd: StringName, a: Dictionary = {}) -> void:
 	if side < 0 or side > 1 or sides.is_empty(): return
@@ -61,6 +62,7 @@ func issue(side: int, cmd: StringName, a: Dictionary = {}) -> void:
 			for u in a.units:
 				if is_instance_valid(u) and u.alive and u.side == side and not u.is_player:
 					u.order = {"kind": a.kind, "pos": a.get("pos", Vector3.ZERO), "target": a.get("target", null)}
+		&"push": if director[side]: director[side].push(a.pos, a.get("units", []), a.get("want", 7))
 		&"radio_answer": if director[side]: director[side].radio_answer(a.id, a.yes)
 		&"possess":
 			var u = a.unit

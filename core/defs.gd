@@ -11,7 +11,7 @@ const MAX_HP := 100.0
 const REGEN_CAP := 0.4      ## slow regen only refills to 40 percent
 const REGEN_DELAY := 6.0
 const REGEN_RATE := 6.0
-const MEN_CAP := 20
+const MEN_CAP := 25
 const MATCH_TIME := 1800.0
 # layers (bit values)
 const L_WORLD := 1
@@ -24,7 +24,7 @@ const RUN := 4.4
 const SPRINT := 6.4
 const CROUCH := 1.9
 const ADS_WALK := 2.0
-const JUMP := 4.2
+const JUMP := 4.1
 # Map: 500 x 500, centre at origin. x right, z toward the command camera (south).
 const MAP_SIZE := 500.0
 const BASE_POS := [Vector3(-185, 0, 185), Vector3(185, 0, -185)]
@@ -44,16 +44,16 @@ const CROSS := [
 ]
 ## id, name, position, lane, income per minute
 const POINTS := [
-	{"id": 0, "name": "Orchard Farm", "pos": Vector3(-165,0,-60), "lane": 0, "income": 30.0},
-	{"id": 1, "name": "Fuel Dump", "pos": Vector3(40,0,-190), "lane": 0, "income": 30.0},
-	{"id": 2, "name": "Village", "pos": Vector3(0,0,0), "lane": 1, "income": 60.0},
-	{"id": 3, "name": "Mill", "pos": Vector3(-60,0,195), "lane": 2, "income": 30.0},
-	{"id": 4, "name": "River Bridge", "pos": Vector3(150,0,85), "lane": 2, "income": 30.0},
+	{"id": 0, "name": "Orchard Farm", "pos": Vector3(-165,0,-60), "lane": 0, "income": 38.0},
+	{"id": 1, "name": "Fuel Dump", "pos": Vector3(40,0,-190), "lane": 0, "income": 38.0},
+	{"id": 2, "name": "Village", "pos": Vector3(0,0,0), "lane": 1, "income": 75.0},
+	{"id": 3, "name": "Mill", "pos": Vector3(-60,0,195), "lane": 2, "income": 38.0},
+	{"id": 4, "name": "River Bridge", "pos": Vector3(150,0,85), "lane": 2, "income": 38.0},
 ]
 const CAPTURE_RADIUS := 14.0
 const START_SUPPLY := 300.0
-const BASE_INCOME := 40.0   ## per minute
-const UNDERDOG := 10.0      ## extra supply per minute for every point the enemy holds more, so an early lead does not decide the match
+const BASE_INCOME := 52.0   ## per minute
+const UNDERDOG := 20.0      ## extra supply per minute for every point the enemy holds more, so an early lead does not decide the match
 static func base_income(side: int) -> float:
 	return BASE_INCOME + UNDERDOG * maxf(0.0, Match.points_held(1 - side) - Match.points_held(side))
 const PRODUCE_TIME := 15.0
@@ -90,7 +90,7 @@ const UPGRADES := {
 	&"vests": {"name":"Armor vests","desc":"Soldiers have 20% more health","cost":250},
 	&"trucks": {"name":"Faster trucks","desc":"Supply trucks drive 50% faster and carry 25% more","cost":200},
 	&"fortify": {"name":"Stronger base","desc":"HQ gets machine gun nests and thicker walls","cost":300},
-	&"drill": {"name":"Fast training","desc":"New soldiers arrive every 22 seconds instead of 30","cost":350},
+	&"drill": {"name":"Fast training","desc":"New soldiers arrive every 11 seconds instead of 15","cost":350},
 	&"optics": {"name":"Field optics","desc":"Soldiers spot enemies 30% farther away","cost":200},
 }
 static func lane_path(lane: int, side: int) -> Array:

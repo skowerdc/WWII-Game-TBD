@@ -43,7 +43,7 @@ func _ready() -> void:
 	_own_materials()
 	_load_gun()
 	soldier.switched.connect(_load_gun); _ready_done = true
-	soldier.landed.connect(func(): _land = 1.0; Sfx.play(&"step", soldier.global_position, 0.8, 3.0))
+	soldier.landed.connect(func(): _land = 1.0; _land_k = clampf(soldier.land_speed / 4.4, .25, 1.5); Sfx.play(&"step", soldier.global_position, 0.78, 2.0 + _land_k * 5.0))
 	_yaw = soldier.body_yaw
 	_pose(0.016); _apply()
 
@@ -169,8 +169,10 @@ func _pose(dt: float) -> void:
 	var left := dt   # small steps keep the recoil spring stable for distant men drawn at a low rate
 	while left > 0.0:
 		var h := minf(left, .012); left -= h; _kick_v -= (_kick * 420.0 + _kick_v * 30.0) * h; _kick = clampf(_kick + _kick_v * h, -.05, .14)
-	_flinch = _flinch.lerp(Vector3.ZERO, 1.0 - exp(-9.0 * dt)); _throw = maxf(0, _throw - dt * 1.7); _land = maxf(0, _land - dt * 4.5); _bolt += dt; _breath += dt
+	_flinch = _flinch.lerp(Vector3.ZERO, 1.0 - exp(-9.0 * dt)); _throw = maxf(0, _throw - dt * 1.7); _land = maxf(0, _land - dt * 2.6); _bolt += dt; _breath += dt
 	var c := smoothstep(0, 1, s.crouch_amount); var ground := s.is_on_floor() or on_show
+	var vaulting := s.vault_left > 0.0; _climb = _ex(_climb, 1.0 if vaulting else 0.0, 18, dt); _air_w = _ex(_air_w, 0.0 if ground and not vaulting else 1.0, 26 if ground else 20, dt)
+	var rise := clampf(s.velocity.y / 3.6, -1.0, 1.0); var lq := 1.0 - _land; var sink := smoothstep(0.0, .22, lq) * (1.0 - smoothstep(.22, 1.0, lq)) * _land_k     # knees take the landing quickly and push up slowly
 	# --- feet and hips
 	# One cycle is two steps. Each foot is planted for `duty` of it and moves back exactly as fast as the body goes forward, so nothing slides.
 	var cad := (.52 + 1.22 * (1.0 - exp(-sp / 3.5))) * lerpf(1.0, 1.18, c); var reach := clampf(.52 + sp * .16, .5, 1.12) * lerpf(1.0, .72, c)
@@ -178,7 +180,7 @@ func _pose(dt: float) -> void:
 	var before := fposmod(_phase, 1.0)
 	_phase += cad * dt * smoothstep(.05, .4, sp)
 	var after := fposmod(_phase, 1.0)
-	if ground and _move_w > .5 and ((before < .5) != (after < .5)): Sfx.play(&"step", global_position, 1.0, (-9.0 if s.crouched else (2.0 if s.sprinting else 0.0)) - (4.0 if s.is_player else 0.0))
+	if ground and not vaulting and _move_w > .5 and ((before < .5) != (after < .5)): Sfx.play(&"step", global_position, 1.0, (-9.0 if s.crouched else (2.0 if s.sprinting else 0.0)) - (4.0 if s.is_player else 0.0))
 	var dir := _vel / sp if sp > .05 else Vector3.FORWARD
 	var run_w := smoothstep(2.6, 4.6, sp)
 	# hips turn toward the way he walks; walking back they stay facing front
@@ -187,9 +189,9 @@ func _pose(dt: float) -> void:
 	var cyc := _phase * TAU; var mid := cyc - duty * PI
 	var pelvis := Basis(Vector3.UP, _hip_yaw - cos(cyc) * lerpf(.10, .20, run_w) * _move_w * go)
 	var bob := cos(mid * 2.0) * lerpf(.016, -.034, run_w) * _move_w                 # walking he rises over the planted leg, running he sinks into it
-	var hip_y := lerpf(.93, .56, c) - lerpf(.022, .062, run_w) * _move_w * (1.0 - c * .6) + bob * (1.0 - c * .5) - _land * .14 + (.0 if ground else .03)
+	var hip_y := lerpf(.93, .56, c) - lerpf(.022, .062, run_w) * _move_w * (1.0 - c * .6) + bob * (1.0 - c * .5) - sink * .24 * (1.0 - c * .6) + .05 * maxf(rise, 0.0) * _air_w * (1.0 - _climb)
 	var hips := Vector3(0, hip_y, lerpf(0, .05, c)) + pelvis * Vector3(-cos(mid) * lerpf(.026, .012, run_w) * _move_w, 0, 0) + dir * .05 * run_w
-	hips += _flinch * .03
+	hips += _flinch * .03; if _climb > .01: hips.y -= .30 * _climb * sin(clampf((1.0 - s.vault_left / s.vault_time) * 1.1, 0.0, 1.0) * PI)     # low over the wall, legs to the side
 	for side in [-1.0, 1.0]:
 		var n := ".L" if side < 0 else ".R"
 		var stand := Vector3(.115 * side, .09, -.09 if side < 0 else .1)
@@ -208,7 +210,13 @@ func _pose(dt: float) -> void:
 			step.y += kick * pow(sin(pow(w, .72) * PI), 1.2) + .11 * (1.0 - smoothstep(0.0, .35, w)); roll = lerpf(lerpf(.65, 1.25, run_w), lerpf(-.38, -.10, run_w), smoothstep(.12, .95, w))
 		roll *= go
 		var ft := still.lerp(step, _move_w); roll *= _move_w
-		if not ground: ft = Vector3(.12 * side, .2 if side < 0 else .1, -.22 if side < 0 else .16)
+		if _air_w > .01:      # driving knee up and the other leg trailing on the way up, both reaching for the ground on the way down
+			var run_j := clampf(sp / 3.5, 0.0, 1.0); var up := maxf(rise, 0.0); var dn := maxf(-rise, 0.0); var tuck := 1.0 - absf(rise); var lead: bool = side < 0
+			var fly := Vector3(.12 * side, .12 + (.30 if lead else .05) * up * run_j + (.24 if lead else .20) * tuck, lerpf(-.03, -.27, run_j) if lead else lerpf(.05, .30 * up + .14 * tuck - .02 * dn, run_j)); var fr := (.15 * up - .30 * dn) if lead else (.95 * up * run_j + .4 * tuck)
+			if _climb > .01:
+				var vq := 1.0 - s.vault_left / s.vault_time; var swing_over := sin(clampf(vq * 1.15, 0.0, 1.0) * PI)
+				fly = fly.lerp(Vector3(.12 * side + .30 * swing_over, .14 + (.30 if not lead else .20) * swing_over, (.30 if not lead else .12) - .42 * smoothstep(.35, 1.0, vq)), _climb); fr = lerpf(fr, .35, _climb)
+			ft = ft.lerp(fly, _air_w); roll = lerpf(roll, fr, _air_w)
 		if _move_w < .4 and c > .5 and side > 0: roll = .9 * c
 		var ul := hips + pelvis * Vector3(.1 * side, -.03 - .012 * cos(mid) * side * _move_w, 0)
 		var kn := _ik(ul, ft, .42, .41, (pelvis * Vector3(.10 * side, .1, -1)).normalized())
@@ -217,7 +225,7 @@ func _pose(dt: float) -> void:
 	# --- torso
 	var look: Vector3 = inv * s.aim_dir()
 	var pitch := asin(clampf(look.y, -.95, .95)); var twist := clampf(atan2(-look.x, -look.z), -1.1, 1.1)
-	var fwd_lean := lerpf(.05, .1, _aim_w) + .26 * _sprint_w + .07 * run_w * _move_w - _lean.y * .8 + .16 * c - pitch * .28 * _aim_w + _land * .12
+	var fwd_lean := lerpf(.05, .1, _aim_w) + .26 * _sprint_w + .07 * run_w * _move_w - _lean.y * .8 + .16 * c - pitch * .28 * _aim_w + sink * .22 + _air_w * (.10 * maxf(rise, 0.0) - .05 * maxf(-rise, 0.0)) + _climb * .42
 	var swing := cos(cyc) * lerpf(.07, .15, run_w) * _move_w * go * (1.0 - .72 * _aim_w)      # shoulders turn against the hips
 	var tb := Basis(Vector3.UP, twist * .55 - .32 * _aim_w + swing + _hip_yaw * .25) * Basis(Vector3.RIGHT, -fwd_lean) * Basis(Vector3.BACK, -_lean.x + -cos(mid) * .025 * _move_w)
 	tb = Basis(Vector3(_flinch.z, 0, -_flinch.x) * .25 + Vector3(0, 1e-5, 0), 1.0) * tb if false else tb
@@ -282,6 +290,7 @@ func _pose(dt: float) -> void:
 	if _throw > 0:
 		var q := 1.0 - _throw
 		tl = p.Neck + ab * (Vector3(-.35, .28, .25).lerp(Vector3(-.12, .2, -.55), smoothstep(.15, .5, q))).lerp(ab.inverse() * (tl - p.Neck), smoothstep(.6, 1.0, q))
+	if _climb > .05: tl = tl.lerp(Vector3(-.30, clampf(s.vault_top - s.global_position.y + .04, .1, 1.3), -.34 + .5 * smoothstep(.3, 1.0, 1.0 - s.vault_left / s.vault_time)), _climb)     # left hand on the wall
 	for side in [-1.0, 1.0]:
 		var n := ".L" if side < 0 else ".R"; var t: Vector3 = tl if side < 0 else tr
 		var sh: Vector3 = p.Chest + tb * Vector3(.19 * side, .19, 0) + ab * (Vector3(.02, 0, -.055) if side < 0 else Vector3(-.005, .06 * cheek, -.055)) * _aim_w
@@ -297,6 +306,7 @@ func _pose(dt: float) -> void:
 	gun.visible = not cut.has("LowerArm.R")
 	_hints = {"p": pelvis * Vector3.FORWARD, "t": tb * Vector3.FORWARD, "h": hb * Vector3.FORWARD}
 var _hip_yaw := 0.0
+var _air_w := 0.0; var _climb := 0.0; var _land_k := 1.0
 var _hints := {"p": Vector3.FORWARD, "t": Vector3.FORWARD, "h": Vector3.FORWARD}
 
 ## Two-bone reach. Returns [middle joint, end joint]; the end is pulled in if out of reach.

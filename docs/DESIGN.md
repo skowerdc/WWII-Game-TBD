@@ -31,3 +31,9 @@ WWII, western front (generic Normandy). RTS base plus third-person shooter: drop
 - Soldier model: assets/soldiers/{us|de}_{role}.glb; weapon: assets/weapons/{weapon_id}.glb. Details in docs/MODELS.md.
 ## Rules
 Tabs for indentation, typed GDScript, small files. No warnings or errors in the console. Everything must work headless (no visuals required for logic).
+
+## 0.5 squads and commands
+- `ai/squad.gd` thinks for a group (march, fix, assault, withdraw), `ai/soldier_brain.gd` carries it out. Sources: FM 7-10 (1942, 1944), The German Squad in Combat (1943).
+- `SideDirector.push()` is the one way to send a group: right click (`Match.issue "push"`), the Lt.'s orders and the player's own advance all use it.
+- Difficulty 0..3 changes only the enemy: reaction, aim, income, training time, how often the enemy general decides.
+- Sound: `tools/make_sfx.py`, `tools/make_music.py`. Only CC0 sources.

@@ -79,6 +79,7 @@ func _layout() -> void:
 ## Connects the command view: minimap, selection panel and the free part of the screen.
 func bind_command(cv: CommandView) -> void:
 	if units.cv == cv: return
+	cv.pushed.connect(func(t: String) -> void: hint(t, 2.6))
 	command_view = cv; cv.sidebar_px = Sidebar.WIDTH; cv.minimap = sidebar.minimap
 	sidebar.minimap.picked.connect(cv.from_minimap); units.bind(cv)
 
@@ -95,7 +96,7 @@ func show_mode(m: StringName) -> void:
 	if m == &"command": UiKit.fade_in(sidebar)
 	elif m == &"soldier": UiKit.fade_in(soldier_hud)
 
-func alert(t: String) -> void: _alert.text = t; _alert_left = 3.5; UiKit.sfx(&"alert")
+func alert(t: String) -> void: _alert.text = t; _alert_left = 3.5; UiKit.sfx(&"radio")
 ## Short tip near the bottom of the screen, for example "Press Space to climb".
 func hint(t: String, time := 2.0) -> void: _hint.text = t; _hint_left = time
 

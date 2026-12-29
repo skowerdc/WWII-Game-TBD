@@ -31,7 +31,7 @@ func _update() -> void:
 func _draw() -> void:
 	if _counts.is_empty():
 		if cv == null or not cv.ordered_once:
-			UiKit.shade(self, Rect2(-80, 56, 640, 110), 0.55); UiKit.text(self, "Drag a box around soldiers to select them.  %s takes control of one." % UiKit.key(&"drop_in", "F"), 12, 104, 18, UiKit.CREAM, 0, 500, true)
+			UiKit.shade(self, Rect2(-80, 56, 640, 110), 0.55); UiKit.text(self, "Right click a flag to push it with the nearest men.  Drag to select.  %s takes control." % UiKit.key(&"drop_in", "F"), 12, 104, 18, UiKit.CREAM, 0, 500, true)
 		return
 	UiKit.panel(self, Rect2(Vector2.ZERO, size)); var x := 12.0; var n := 0
 	for role in Defs.ROLES:

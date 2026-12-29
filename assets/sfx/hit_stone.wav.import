@@ -2,7 +2,7 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://pmkh27d4hvrt"
+uid="uid://3mx5x641vsic"
 path="res://.godot/imported/hit_stone.wav-89b285fc2abcf98ab51c5fac848341ba.sample"
 
 [deps]
@@ -21,4 +21,4 @@ edit/normalize=false
 edit/loop_mode=0
 edit/loop_begin=0
 edit/loop_end=-1
-compress/mode=2
+compress/mode=0

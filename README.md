@@ -1,5 +1,5 @@
 # Boots and Brass
-WWII base commander and third-person shooter in one. Run the front from above, then drop into any soldier. Version 0.4.
+WWII base commander and third-person shooter in one. Run the front from above, then drop into any soldier. Version 0.5.
 
 ## Play
 Run `BootsAndBrass.exe` (Windows, nothing to install). Windows may warn that the publisher is unknown, because the file is not signed.
@@ -30,6 +30,16 @@ Run `BootsAndBrass.exe` (Windows, nothing to install). Windows may warn that the
 
 Keys, sensitivity (hip, aim, scope, command), graphics from Potato to Ultra, gore and hit feedback are all in Settings. A gamepad works in soldier view.
 
+## New in 0.5
+- Soldiers fight as squads, after the US and German manuals of the time: a base of fire while others rush from cover to cover, flanking, grenades, then the assault. Every man has his own nerve, from careful to bold. They use their gear far more.
+- Fog, rain, dark and gun smoke spoil enemy aim and slow their reactions.
+- Go forward and nearby men join in beside you. The Lt. gives you objectives and sends men along.
+- Command view: right click a flag or any spot to push it with the nearest men.
+- 25 men a side. Difficulty now helps only the enemy, and there is a fourth level, Brutal.
+- All new sound from real recordings, a film score, and new jumping and climbing.
+- New main menu. The sky moves slowly.
+- The game updates itself at startup (switch in Settings, Picture). Esc while it downloads plays the version you have.
+
 ## New in 0.4
 - Start sequence: studio logo, comic cover, menu. Put a `poster.png` or `poster.jpg` next to the game file to use your own cover and loading screen.
 - New faces, stronger uniform contrast (light khaki against charcoal), rebuilt walking and running, thinner ink lines, quieter footsteps.
@@ -59,3 +69,5 @@ Godot 4.8, GDScript. Open `project.godot`. Design and code rules: `docs/DESIGN.m
 Tests, run as scenes with `--fixed-fps 60 -- windowed`: `tests/flow.tscn` (controls and flow), `tests/range.tscn` (shooting and gore), `tests/soak.tscn` (long match), `tests/weather_test.tscn` (clock, weather, sight), `tests/sky.tscn` (pictures at every hour), `tests/sim_test.tscn` (AI against AI, headless).
 
 All art, sound and code were made for this project. Fonts: Saira Condensed and EB Garamond (Open Font License, see `ui/art/fonts`).
+
+Sound sources (all public domain, CC0): assets/sfx/CREDITS.md

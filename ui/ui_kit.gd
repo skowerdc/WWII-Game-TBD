@@ -32,6 +32,8 @@ static func building(side: int, id: StringName) -> Texture2D: return _load("res:
 
 static func font(weight := 500) -> Font: return _load("res://ui/art/fonts/saira_condensed_%d.woff2" % weight)
 static func serif() -> Font: return _load("res://ui/art/fonts/eb_garamond_500.woff2")
+static func comic() -> Font: return _load("res://ui/art/fonts/bangers.ttf")
+static func typed() -> Font: return _load("res://ui/art/fonts/special_elite.ttf")
 ## Small caps: capitals, spaced a little.
 static func caps_font() -> Font:
 	if not _cache.has("caps"):

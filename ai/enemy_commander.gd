@@ -25,7 +25,7 @@ func setup(p_side: int) -> void:
 func _physics_process(dt: float) -> void:
 	if not Match.running: return
 	_left -= dt; _focus_left -= dt
-	if _left <= 0.0: _left = randf_range(9.0, 14.0); _decide()
+	if _left <= 0.0: _left = randf_range(9.0, 14.0) * [1.3, 1.0, .6, .4][clampi(Match.difficulty, 0, 3)]; _decide()
 
 func _do(cmd: StringName, a: Dictionary) -> void: Match.issue(side, cmd, a)
 
@@ -36,6 +36,7 @@ func _decide() -> void:
 	# how hard to push: temper, clock, and how the fight looks
 	var s: float = k.stance + k.rush * t + (held - theirs) * 0.05 + clampf((mine - Match.living(foe).size()) * 0.015, -0.12, 0.15)
 	if mine < 5: s -= 0.08
+	if side != Match.player_side: s += [-.06, 0.0, .07, .12][clampi(Match.difficulty, 0, 3)]
 	if t < 0.13: s = maxf(s, 0.62)                    # everybody races for the flags first
 	if t > 0.75 and held < theirs: s = maxf(s, 0.85)
 	if t < 0.33 and held >= 4: s = 0.44               # dig in on the won ground; no HQ rush in the first ten minutes

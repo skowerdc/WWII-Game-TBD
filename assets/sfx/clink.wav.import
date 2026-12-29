@@ -2,7 +2,7 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://d3hm8wpsmvhdc"
+uid="uid://bbw5qiivs5s2e"
 path="res://.godot/imported/clink.wav-6ad0a6e7509319b7751e6f03ebf974b0.sample"
 
 [deps]
@@ -21,4 +21,4 @@ edit/normalize=false
 edit/loop_mode=0
 edit/loop_begin=0
 edit/loop_end=-1
-compress/mode=2
+compress/mode=0

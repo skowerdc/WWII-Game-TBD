@@ -10,10 +10,31 @@ func mark(kind: StringName, pos: Vector3) -> void: if pos != Vector3.INF: _marks
 func _process(dt: float) -> void:
 	for m in _marks: m[2] -= dt
 	while _marks and _marks[0][2] <= 0.0: _marks.pop_front()
+## A push under way: dashed grease pencil line from the men to the place, with a ring that turns.
+func _push_line(c: Dictionary, cam: Camera3D) -> void:
+	if c.men.is_empty(): return
+	var a := Vector3.ZERO; var n := 0
+	for s in c.men: if is_instance_valid(s): a += s.global_position; n += 1
+	if n == 0 or cam.is_position_behind(c.pos) or cam.is_position_behind(a / n): return
+	# only the part on the screen: a dashed line to a far away point has millions of dashes and stops the game
+	var p := cam.unproject_position(a / n); var q := cam.unproject_position(c.pos); var box := Rect2(Vector2.ZERO, size).grow(60.0)
+	var col := Color("ffd21e"); var t := Time.get_ticks_msec() * .001; var v := q - p; var k0 := 0.0; var k1 := 1.0
+	for ax in 2:
+		if absf(v[ax]) < .01:
+			if p[ax] < box.position[ax] or p[ax] > box.end[ax]: k1 = -1.0
+			continue
+		var e0 := (box.position[ax] - p[ax]) / v[ax]; var e1 := (box.end[ax] - p[ax]) / v[ax]; k0 = maxf(k0, minf(e0, e1)); k1 = minf(k1, maxf(e0, e1))
+	if k1 > k0 and v.length() > 60.0:
+		var a1 := p + v * k0; var b1 := p + v * k1 - (v.normalized() * 28.0 if k1 >= 1.0 else Vector2.ZERO)
+		draw_dashed_line(a1, b1, Color(0, 0, 0, .5), 6.0, 14.0, true, true); draw_dashed_line(a1, b1, col, 3.0, 14.0, true, true)
+	if box.has_point(q): draw_arc(q, 26, 0, TAU, 40, Color(0, 0, 0, .4), 6.0, true); for i in 3: draw_arc(q, 26, t + i * TAU / 3, t + i * TAU / 3 + 1.4, 16, col, 3.5, true)
+	if box.has_point(p): UiKit.text(self, "%d" % n, p.x, p.y - 26, 20, UiKit.CREAM, 1, 600, true)
 func _draw() -> void:
 	if cv == null: return
 	var cam := cv.camera
 	for u in cv.selected: if is_instance_valid(u): _order_line(u, cam)
+	var dir = Match.director[Match.player_side]
+	if dir: for c in dir.calls: _push_line(c, cam)
 	for m in _marks: _mark(cam.unproject_position(m[1]), KIND_COLOR[m[0]], m[2] / 0.7)
 	var scr := Rect2(Vector2(-40, -40), size + Vector2(80, 80))
 	for u in Match.soldiers:

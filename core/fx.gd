@@ -108,9 +108,8 @@ func burst(id: StringName, pos: Vector3, dir := Vector3.UP, scale := 1.0) -> voi
 
 func shot(s: Soldier, muzzle: Vector3, end: Vector3) -> void:
 	if off: return
-	var id: StringName = {"rifle":&"shot_rifle","lmg":&"shot_lmg","smg":&"shot_smg","sniper":&"shot_sniper","pistol":&"shot_pistol"}[s.wpn.model]
 	var cam := get_viewport().get_camera_3d(); var d := cam.global_position.distance_to(muzzle) if cam else 0.0
-	Sfx.play(id if d < 110.0 else &"shot_far", muzzle, 1.0 if s.side == 0 else 1.1, 3.0 if s.is_player else 0.0)
+	Sfx.shot(s, s.weapon, muzzle, s.is_player)
 	var t: Dictionary = _tracers.pop_front(); _tracers.append(t); t.a = muzzle; t.b = end; t.t = 0.0; t.l = muzzle.distance_to(end)
 	var f: Dictionary = _flashes.pop_front(); _flashes.append(f); f.t = 0.0; f.n.visible = true; f.n.global_position = muzzle; f.m.scale = Vector3.ONE * randf_range(.7, 1.2) * (1.0 if not s.is_player else .7) * (2.0 if cam and cam.fov < 40 and d > 40 else 1.0); f.l.visible = Settings.g(&"quality") >= 2; f.l.light_energy = 2.2; f.l.omni_range = 6.0; f.len = .05
 	if d < 45.0: burst(&"puff", muzzle, (end - muzzle).normalized(), .7)
@@ -125,7 +124,7 @@ func impact(pos: Vector3, normal: Vector3, col) -> void:
 	if col is Node and col.has_meta(&"surface"): n = str(col.get_meta(&"surface"))
 	if n.contains("terrain") or n.contains("ground") or n.contains("dirt") or n.contains("hedge"): burst(&"dirt", pos, normal); burst(&"dust", pos, normal, .5); Sfx.play(&"hit_dirt", pos)
 	elif n.contains("wood") or n.contains("crate") or n.contains("fence"): burst(&"chip", pos, normal, .8); Sfx.play(&"hit_wood", pos)
-	else: burst(&"chip", pos, normal); burst(&"spark", pos, normal, .6); burst(&"dust", pos, normal, .45); Sfx.play(&"hit_stone", pos)
+	else: burst(&"chip", pos, normal); burst(&"spark", pos, normal, .6); burst(&"dust", pos, normal, .45); Sfx.play(&"hit_stone", pos); if randf() < .16: Sfx.play(&"rico", pos, randf_range(.85, 1.15))
 
 func blood(pos: Vector3, dir: Vector3, dmg: float, _who) -> void:
 	if off: return
@@ -178,7 +177,7 @@ func drop_gun(gun: Node3D, x: Transform3D, vel: Vector3) -> void:
 	if _guns.size() > 24: var o = _guns.pop_front(); if is_instance_valid(o): o.queue_free()
 func explosion(pos: Vector3, radius: float) -> void:
 	if off: return
-	Sfx.play(&"explosion", pos); var k := radius / 6.0
+	Sfx.boom(pos); var k := radius / 6.0
 	_blast(pos, k); burst(&"ember", pos + Vector3.UP * .5, Vector3.UP, k); burst(&"boom_smoke", pos + Vector3.UP * .6, Vector3.UP, k); burst(&"boom_dirt", pos, Vector3.UP, k); burst(&"dust", pos, Vector3.UP, 3.0 * k)
 	var f: Dictionary = _flashes.pop_front(); _flashes.append(f); f.t = 0.0; f.len = .16; f.n.visible = true; f.n.global_position = pos + Vector3.UP; f.m.scale = Vector3.ONE * 1.7 * k; f.l.visible = true; f.l.light_energy = 9.0; f.l.omni_range = 18.0
 	var pc = Match.world.get_node_or_null(^"../PlayerControl") if Match.world else null

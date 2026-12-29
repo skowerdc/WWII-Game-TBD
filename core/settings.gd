@@ -6,7 +6,7 @@ const QUALITY_NAME := ["Potato", "Low", "Medium", "High", "Ultra"]
 var v := {
 	&"quality": 2, &"gore": true, &"ink": 1.0, &"resolution": 1.0, &"daytime": 0, &"weather": 0, &"sens_hip": 1.0, &"sens_ads": 0.7, &"sens_scope": 0.45, &"sens_command": 1.0,
 	&"invert_y": false, &"ads_toggle": false, &"crouch_toggle": true, &"sprint_toggle": false, &"fov": 70.0,
-	&"vol_master": 0.8, &"vol_sfx": 1.0, &"vol_ui": 0.8, &"vsync": true, &"fullscreen": true, &"fps_cap": 0, &"show_fps": false,
+	&"vol_master": 0.8, &"vol_sfx": 1.0, &"vol_ui": 0.8, &"vol_music": 0.6, &"auto_update": true, &"vsync": true, &"fullscreen": true, &"fps_cap": 0, &"show_fps": false,
 	&"hit_markers": false, &"headshot_sound": false, &"kill_feed": false, &"camera_shake": 1.0, &"ads_reticle": true, &"reticle_scale": 1.0,
 }
 const ACTIONS := {  ## action: [label, default]. "m1" style = mouse button

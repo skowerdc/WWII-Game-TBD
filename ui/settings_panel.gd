@@ -89,7 +89,7 @@ func _picture(p: Control) -> void:
 	f.format = func(x: float) -> String: return "None" if x < 0.5 else "%d fps" % caps[int(x)]
 	var r := _row(p, "Frame rate limit"); r.add_child(f); f.position = Vector2(416, 7); f.size = Vector2(440, 32); f.custom_minimum_size = Vector2(440, 32)
 	f.changed.connect(func(x: float) -> void: Settings.put(&"fps_cap", caps[int(x)])); _sync.append(func() -> void: f.show_value(maxi(0, caps.find(int(Settings.g(&"fps_cap"))))))
-	_switch(p, &"show_fps", "Show frame rate")
+	_switch(p, &"show_fps", "Show frame rate"); _switch(p, &"auto_update", "Update the game at startup")
 
 func _aiming(p: Control) -> void:
 	_head(p, "Mouse speed")
@@ -100,7 +100,7 @@ func _aiming(p: Control) -> void:
 	_switch(p, &"ads_toggle", "Aim", "Hold", "Toggle"); _switch(p, &"crouch_toggle", "Crouch", "Hold", "Toggle"); _switch(p, &"sprint_toggle", "Sprint", "Hold", "Toggle")
 
 func _sound(p: Control) -> void:
-	_head(p, "Volume"); _slider(p, &"vol_master", "Main", 0, 1, 0.05, _pct); _slider(p, &"vol_sfx", "Battle", 0, 1, 0.05, _pct); _slider(p, &"vol_ui", "Radio and menus", 0, 1, 0.05, _pct)
+	_head(p, "Volume"); _slider(p, &"vol_master", "Main", 0, 1, 0.05, _pct); _slider(p, &"vol_sfx", "Battle", 0, 1, 0.05, _pct); _slider(p, &"vol_music", "Film score", 0, 1, 0.05, _pct); _slider(p, &"vol_ui", "Radio and menus", 0, 1, 0.05, _pct)
 	_head(p, "Feedback"); _slider(p, &"camera_shake", "Camera shake", 0, 1, 0.05, _pct)
 	_switch(p, &"hit_markers", "Hit markers"); _switch(p, &"headshot_sound", "Headshot sound"); _switch(p, &"kill_feed", "Kill feed")
 

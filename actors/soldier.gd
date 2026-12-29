@@ -57,6 +57,14 @@ var since_hit := 99.0
 var since_shot := 99.0
 var sprinting := false
 var vault_left := 0.0
+var vault_time := 1.0
+var vault_top := 0.0              ## height of the wall's edge in the world
+var land_speed := 0.0             ## how hard the last landing was, m/s
+var _air := 0.0                   ## time off the ground
+var _wants_jump := 0.0
+var _settle := 0.0                ## heavy legs after a landing
+var _vault_h := 0.0
+var _vault_dir := Vector3.ZERO
 var body_yaw := 0.0
 var last_attacker = null
 var bleeding := 0.0
@@ -186,9 +194,10 @@ func _move(dt: float) -> void:
 	if wpn.model == "lmg": top *= 0.9
 	if power_on(&"adrenaline"): top *= 1.15
 	if hp < max_hp * 0.25: top *= 0.9
+	_settle = maxf(0.0, _settle - dt); if _settle > 0.0: top *= .55
 	var on := is_on_floor()
 	var goal := wish * top
-	flat = flat.move_toward(goal, (ACCEL if moving else DECEL) * dt if on else AIR_ACCEL * dt)
+	flat = flat.move_toward(goal, (ACCEL if moving else DECEL) * dt if on else (AIR_ACCEL * dt if moving else dt * 1.5))
 	velocity.x = flat.x; velocity.z = flat.z
 	if not is_player:   # step aside for the player instead of walking through him
 		var ps = Match.player_soldier
@@ -196,35 +205,40 @@ func _move(dt: float) -> void:
 			var gap: Vector3 = global_position - ps.global_position; gap.y = 0
 			if gap.length_squared() < .8: moving = true; var push := (gap.normalized() if gap.length() > .01 else Vector3.RIGHT) * 2.6; velocity.x += push.x; velocity.z += push.z
 	if vault_left > 0.0:
-		vault_left -= dt
-		velocity.y = 3.7
-		var f := facing() * 2.6; velocity.x = f.x; velocity.z = f.z
+		vault_left = maxf(0.0, vault_left - dt); var q := 1.0 - vault_left / vault_time      # up on the hands first, then the legs swing over
+		velocity.y = _vault_h * (6.0 * minf(q / .62, 1.0) * (1.0 - minf(q / .62, 1.0))) / (.62 * vault_time) if q < .62 else -.4
+		var over := lerpf(.5, 3.4, smoothstep(.3, .75, q)); velocity.x = _vault_dir.x * over; velocity.z = _vault_dir.z * over
 	elif on: velocity.y = -0.5
-	else: velocity.y -= GRAVITY * dt
+	else: velocity.y -= (12.5 if velocity.y > 0.0 and cmd.jump else (16.5 if velocity.y > 0.0 else 21.0)) * dt
+	_air = 0.0 if on or vault_left > 0.0 else _air + dt
 	var jump_edge := cmd.jump and not _jump_was; _jump_was = cmd.jump
-	if jump_edge and on and vault_left <= 0.0:
-		var t := _vault_time(wish.normalized() if moving else fwd)
-		if t > 0.0:
-			vault_left = t; body_yaw = atan2(-(wish.x if moving else fwd.x), -(wish.z if moving else fwd.z))
-		else: velocity.y = Defs.JUMP
+	_wants_jump = .13 if jump_edge else maxf(0.0, _wants_jump - dt)      # a press just before landing or just after the edge still counts
+	if _wants_jump > 0.0 and (on or (_air < .09 and velocity.y <= 0.0)) and vault_left <= 0.0 and _settle <= 0.0:
+		var way := wish.normalized() if moving else fwd; var wall := _vault_height(way); _wants_jump = 0.0
+		if wall > 0.0:
+			vault_time = .34 + wall * .30; vault_left = vault_time; _vault_h = wall + .06; _vault_dir = way; vault_top = global_position.y + wall; body_yaw = atan2(-way.x, -way.z)
+		else: velocity.y = Defs.JUMP; _air = 1.0
 	# men standing still on firm ground skip the costly collision step
-	if not is_player and on and not moving and flat.length_squared() < .0025 and vault_left <= 0.0 and _still < 20: _still += 1; velocity = Vector3.ZERO; return
+	if not is_player and on and not moving and flat.length_squared() < .0025 and vault_left <= 0.0 and velocity.y <= 0.0 and _still < 20: _still += 1; velocity = Vector3.ZERO; return
 	_still = 0
+	var fall := -velocity.y
 	move_and_slide()
-	if is_on_floor() and not _was_on_floor: landed.emit()
+	if is_on_floor() and not _was_on_floor:
+		land_speed = maxf(fall, 1.0); if land_speed > 2.2: _settle = clampf((land_speed - 2.0) * .045, .05, .3)
+		landed.emit()
 	_was_on_floor = is_on_floor()
 	if global_position.y < -60.0: take_damage(999, &"torso", global_position, null)
 
 func _blocked_above() -> bool:
 	return not Ballistics.ray(global_position + Vector3.UP * 0.9, global_position + Vector3.UP * 1.85, Defs.L_WORLD).is_empty()
 
-## Returns how long to climb if a waist-high obstacle is ahead, else 0.
-func _vault_time(dir: Vector3) -> float:
+## Height of a waist-high obstacle right ahead, else 0.
+func _vault_height(dir: Vector3) -> float:
 	var p := global_position
 	if Ballistics.ray(p + Vector3.UP * 0.5, p + Vector3.UP * 0.5 + dir * 1.0, Defs.L_WORLD).is_empty(): return 0.0
 	for h in [0.7, 0.9, 1.1, 1.3]:
 		var a: Vector3 = p + Vector3.UP * (h + 0.1)
-		if Ballistics.ray(a, a + dir * 1.3, Defs.L_WORLD).is_empty(): return (h + 0.05) / 3.7
+		if Ballistics.ray(a, a + dir * 1.3, Defs.L_WORLD).is_empty(): return h + .05
 	return 0.0
 
 func _aim(dt: float) -> void:
@@ -292,7 +306,7 @@ func start_reload() -> void:
 	if reserve <= 0: reserve = int(wpn.mag) * 2 if not is_player else 0
 	if reserve <= 0: return
 	reload_total = wpn.reload; reload_left = reload_total
-	Sfx.play(&"reload", eye_pos())
+	Sfx.reload(weapon, eye_pos(), reload_total, is_player)
 
 func _shoot() -> void:
 	_queue = 0.0

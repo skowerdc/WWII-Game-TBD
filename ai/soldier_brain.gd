@@ -1,10 +1,11 @@
 class_name SoldierBrain extends Node
-## Simple infantry. Thinks at 5 Hz, acts each physics tick. Writes only soldier.cmd.
+## One infantryman. Thinks at 5 Hz, acts each physics tick. Writes only soldier.cmd. The Squad says what the group is doing, this decides how one man does it.
+## Basic training: get out of the open, get behind something, shoot, move in short rushes while others shoot, keep apart, reload in cover.
 const THINK := 0.2
 const STAND_EYE := 1.62
 const CROUCH_EYE := 1.08
-const REACT := [0.95, 0.55, 0.32]                ## seconds, by difficulty
-const AIM := [1.55, 1.0, 0.72]                   ## error multiplier, by difficulty
+const REACT := [0.95, 0.55, 0.32, 0.21]          ## seconds, by difficulty
+const AIM := [1.55, 1.0, 0.70, 0.52]             ## error multiplier, by difficulty
 const SIGHT := {&"rifleman": 85.0, &"lmg": 85.0, &"grenadier": 80.0, &"medic": 60.0, &"sniper": 150.0}
 const REACH := {&"rifle": 110.0, &"lmg": 100.0, &"smg": 42.0, &"sniper": 170.0}
 var soldier
@@ -14,6 +15,18 @@ var goal_lane := -1
 var goal_radius := 8.0
 var pushing := false                             ## part of an attacking wave
 var hurry := false
+# what the squad wants
+var squad: Squad = null
+var task: StringName = &""                       ## base, flank, assault, withdraw or nothing
+var task_pos := Vector3.INF
+var half := 0
+var rush := Vector3.INF                          ## end of the present rush
+var rush_t := -99.0
+var rest_t := -99.0
+var guard_range := 0.0                           ## defenders hold their fire until the enemy is this close
+var nerve := 0.5                                 ## 0 careful, 1 reckless. Differs from man to man
+var murk := 0.0                                  ## 0 clear view of the target, 1 barely a shape
+var gun_t := 0.0                                 ## how long a machine gun has fired from one spot
 var slow := false                                ## ahead of the wave: walk
 var face_dir := Vector3.FORWARD                  ## where the enemy is expected
 var enemy_goal = null                            ## commander or nest to shoot at when in sight
@@ -87,6 +100,7 @@ func _ready() -> void:
 	var a := randf() * TAU; var r := sqrt(randf_range(0.08, 1.0)); slot = Vector2(cos(a), sin(a)) * r
 	_q.collision_mask = Defs.L_WORLD
 	_hp = soldier.hp; look = -soldier.global_basis.z
+	nerve = clampf(randfn({&"rifleman": .54, &"lmg": .46, &"grenadier": .52, &"medic": .30, &"sniper": .26}[soldier.role], .21), .04, .98)
 
 func _physics_process(dt: float) -> void:
 	if soldier == null or not soldier.alive or soldier.is_player or not soldier.is_inside_tree(): return
@@ -115,6 +129,19 @@ func on_hit(attacker) -> void:
 			last_seen_pos = attacker.global_position + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4)); last_seen_t = _t
 			AiField.spotted[attacker.get_instance_id()] = _t
 			look = look.slerp(_flat(attacker.global_position - _p), 0.5).normalized() if look.dot(_flat(attacker.global_position - _p)) > -0.95 else _flat(attacker.global_position - _p)
+
+# ---------------------------------------------------------------- the squad's side
+func give(what: StringName, where: Vector3, h: int) -> void:
+	if what != task: rush = Vector3.INF; rush_t = -99.0
+	task = what; task_pos = where; half = h
+func new_task() -> void: rush = Vector3.INF; cover = Vector3.INF; cover_t = -99.0
+func leave_squad() -> void: squad = null; task = &""; rush = Vector3.INF
+func rushing() -> bool: return rush != Vector3.INF
+## Difficulty is about the enemy: the player's own men always shoot like trained soldiers.
+func _skill() -> int: return clampi(Match.difficulty, 0, 3) if soldier.side != Match.player_side or Match.sides[soldier.side].is_ai else 1
+func temper() -> String: return "Careful" if nerve < .36 else ("Bold" if nerve > .68 else "Steady")
+## How shaken he is. Bold men shrug off more.
+func _shaken() -> float: return soldier.suppression * lerpf(1.3, .68, nerve)
 
 # ---------------------------------------------------------------- thinking
 func _do_think() -> void:
@@ -146,7 +173,7 @@ func _separate() -> void:
 	for q in mine:
 		var d := _p - q; d.y = 0.0
 		var l := d.length_squared()
-		if l > 0.0004 and l < 6.25: l = sqrt(l); sep += d / l * (1.0 - l / 2.5)
+		if l > 0.0004 and l < 16.0: l = sqrt(l); sep += d / l * (1.0 - l / 4.0) * (1.0 if l < 2.5 else .45)
 	var foes: PackedVector3Array = AiField.pos[1 - soldier.side]
 	for q in foes:
 		var d := _p - q; d.y = 0.0
@@ -170,7 +197,7 @@ func _perceive() -> void:
 		var e = arr[i]
 		if not is_instance_valid(e) or not e.alive: continue
 		var loud: bool = e.cmd.fire
-		var known: bool = e == target or _t - float(AiField.spotted.get(e.get_instance_id(), -99.0)) < 4.0
+		var known: bool = e == target or (_t - float(AiField.spotted.get(e.get_instance_id(), -99.0)) < 4.0 and ps[i].distance_to(_p) < 70.0)
 		var r := range_ * (1.4 if loud else 1.0) * (0.6 if e.crouched and not loud else 1.0) * (1.15 if known else 1.0)
 		if not loud: r *= Weather.night_reach(ps[i])
 		if not known and not loud and look.dot(_flat(ps[i] - _p)) < 0.35: r = 13.0
@@ -192,15 +219,15 @@ func _perceive() -> void:
 	for c in cands:
 		tries += 1
 		if tries > 3: break
-		if _look_at_enemy(c[1]):
+		if _look_at_enemy(c[1]) and (c[1] == old or c[2] < 12.0 or randf() > murk * .8):      # in fog and dark a shape is easily overlooked
 			target_seen = true
 			if c[1] != old:
 				var front := look.dot(_flat(c[1].global_position - _p))
-				react_left = REACT[clampi(Match.difficulty, 0, 2)] * randf_range(0.7, 1.3) * (1.0 + c[2] / 90.0) * (1.0 if front > 0.3 else 1.6)
-				err = clampf(0.035 + 0.0002 * c[2], 0.03, 0.07) * AIM[clampi(Match.difficulty, 0, 2)]
+				react_left = REACT[_skill()] * randf_range(0.7, 1.3) * (1.0 + c[2] / 90.0) * (1.0 if front > 0.3 else 1.6) * (1.0 + murk * 1.7)
+				err = clampf(0.035 + 0.0002 * c[2], 0.03, 0.07) * AIM[_skill()] * (1.0 + murk * 1.5)
 				on_target = 0.0; err_next = 0.0
 			target = c[1]; last_seen_pos = target.global_position; last_seen_t = _t; contact_t = _t
-			AiField.spotted[target.get_instance_id()] = _t
+			AiField.spotted[target.get_instance_id()] = _t; AiField.seen_at[target.get_instance_id()] = last_seen_pos
 			break
 	if not target_seen and (old == null or not old.alive or _t - last_seen_t > 5.0): target = null
 	if suppressed > 0.5: contact_t = _t
@@ -210,6 +237,7 @@ func _look_at_enemy(e) -> bool:
 	var ep: Vector3 = e.global_position; var chest := ep + Vector3.UP * _aim_height(e)
 	var head := chest + Vector3.UP * 0.4
 	if _p.distance_to(ep) > 6.0 and (Ballistics.in_smoke(_eye, chest) or Weather.hides(_eye, chest, e is Soldier and e.cmd.fire)): return false
+	murk = Weather.blur(_eye, chest)
 	var hi := _p + Vector3.UP * STAND_EYE; var lo := _p + Vector3.UP * CROUCH_EYE
 	head_only = false
 	var see := not _hidden(hi, chest, e)
@@ -231,6 +259,7 @@ func _decide() -> void:
 		if _far(o, 2.5):
 			dest = o; sprint = _p.distance_to(o) > 12.0 and not fight; may_fire = fight; return
 	if soldier.role == &"medic" and kind != &"hold" and _tend(): return
+	if task != &"" and kind == &"auto" and squad: _tactics(kind, order, fight and react_left <= THINK); return
 	if fight and react_left <= THINK: _combat(kind, order); return
 	if _t - last_seen_t < 5.0 or soldier.suppression > 0.45: _wary(kind); return
 	_advance(kind, order)
@@ -257,36 +286,97 @@ func _combat(kind: StringName, order: Dictionary) -> void:
 	if not may_fire:                                 # too far for this gun: close in along the goal, else toward him
 		dest = gp if going else (last_seen_pos if pushing or kind == &"attack_move" else Vector3.INF)
 		if dest != Vector3.INF: dest = _route(dest); return
-	# fire and movement: attackers bound forward in turns
-	var bound := int(_t / 3.2 + _seed) % 2 == 0
-	if going and bound and (pushing or kind == &"attack_move" or hurry) and soldier.suppression < 0.4 and d > 16.0 and soldier.role != &"sniper" and not reloading:
-		dest = _route(gp); return
+	# fire and movement: short rushes toward the goal with a few aimed shots in between
+	if going and (pushing or kind == &"attack_move" or hurry) and soldier.role != &"sniper" and not reloading and _bound(gp, d): return
+	_fire_position(d, gp if not going else Vector3.INF, reloading)
+
+## Behind something, shooting. In the open: small.
+func _fire_position(d: float, near: Vector3, reloading: bool) -> void:
+	if _model == &"lmg" and cover != Vector3.INF and gun_t > lerpf(9.0, 20.0, nerve): cover = Vector3.INF; cover_t = -99.0; gun_t = 0.0     # a gun that has been seen changes position
 	if cover == Vector3.INF or cover_from.distance_squared_to(target.global_position) > 225.0:
-		if _t - cover_t > 3.0 and AiField.cover_left > 0: _find_cover(target.global_position, 9.0, gp if not going else Vector3.INF)
+		if _t - cover_t > 3.0 and AiField.cover_left > 0: _find_cover(target.global_position, 9.0, near)
 	if cover != Vector3.INF:
 		if _far(cover, 0.9):
 			dest = cover; sprint = d > 14.0 and _far(cover, 4.0); return
 		_peek(reloading); return
 	# in the open: get low if we can still see him
 	if crouch_ok and (d > 14.0 or reloading): crouch = true
-	elif reloading or soldier.suppression > 0.7: crouch = true
-	if d < 9.0 and not crouch and int(_t * 0.9 + _seed) % 3 == 0:
+	elif reloading or _shaken() > 0.7: crouch = true
+	if d < 9.0 and not crouch and not reloading and int(_t * 0.9 + _seed) % 3 == 0:
 		var f := _flat(target.global_position - _p)
 		dest = _p + Vector3(-f.z, 0, f.x) * (3.0 if int(_seed) % 2 == 0 else -3.0)
 
+# ---------------------------------------------------------------- squad tactics
+func _tactics(kind: StringName, order: Dictionary, fight: bool) -> void:
+	var from := last_seen_pos if _t - last_seen_t < 6.0 else task_pos; var d := _p.distance_to(from); var reloading: bool = soldier.ammo <= 0
+	may_fire = d <= _reach() * 1.25
+	match task:
+		&"base":                                     # keep their heads down from a place that sees them
+			var far := _p.distance_to(task_pos)
+			if far > _reach() * .85 and _bound(task_pos, far): return
+			if target_seen or _t - last_seen_t < 4.0: _hold_and_fire(d, reloading)
+			elif rushing() or _t - rest_t > 3.5: if not _bound(task_pos, far): _hold_and_fire(far, reloading)
+			else: _hold_and_fire(far, reloading)
+		&"flank":
+			if _far(task_pos, 7.0) and not reloading and _bound(task_pos, d): return
+			_hold_and_fire(d, reloading)
+		&"assault":                                  # grenades went first; now quickly, all together, shooting on the move
+			var at := from if fight else task_pos
+			if soldier.role in [&"medic", &"sniper"] and d < 30.0: _hold_and_fire(d, reloading); return
+			if _far(at, 2.5): dest = at; sprint = d > 17.0 and not (fight and d < 26.0)
+			if reloading and d > 9.0 and cover != Vector3.INF: crouch = true; dest = Vector3.INF
+		&"withdraw":                                 # half goes, half covers; the gun leaves last
+			if (squad.may_rush(self) and (soldier.role != &"lmg" or squad.men.size() < 3)) or _t - squad.since > 7.0 or rushing():
+				if not _far(task_pos, 6.0): _wary(kind); return
+				dest = _route(task_pos); sprint = true; may_fire = false; rush = dest
+				if _t - rush_t > 5.0: rush_t = _t
+				elif _t - rush_t > 4.4: rush = Vector3.INF
+			else: _hold_and_fire(d, reloading)
+
+func _hold_and_fire(d: float, reloading: bool) -> void:
+	if is_instance_valid(target): _fire_position(d, Vector3.INF, reloading); return
+	if cover == Vector3.INF and _t - cover_t > 3.0 and AiField.cover_left > 0: _find_cover(task_pos if task_pos != Vector3.INF else last_seen_pos, 9.0, Vector3.INF)
+	if cover != Vector3.INF and _far(cover, .9): dest = cover; sprint = _far(cover, 4.0); return
+	_peek(reloading) if cover != Vector3.INF else _low()
+func _low() -> void: crouch = true
+
+## One rush: up, three to five seconds at a sprint to the next cover on the way, down again. False when it is not his turn.
+func _bound(to: Vector3, d: float) -> bool:
+	if rush != Vector3.INF:
+		if not _far(rush, 1.3) or _t - rush_t > 5.5:
+			rush = Vector3.INF; rest_t = _t; peek_up = true; peek_t = _t + randf_range(1.6, 3.0); return false
+		dest = rush; sprint = d > 12.0; may_fire = false; return true
+	if squad and task != &"":
+		if not squad.may_rush(self): return false
+		if _t - rest_t < 1.2: return false
+	elif _t - rest_t < lerpf(5.0, 2.0, nerve): return false
+	if _shaken() > .5 or _t - hit_t < lerpf(3.0, .8, nerve) or AiField.cover_left <= 0 or AiField.nav_left <= 0: return false
+	AiField.nav_left -= 1
+	var way := AiField.nav_path(soldier.get_world_3d(), _p, to); var left := lerpf(13.0, 21.0, nerve); var c := to
+	for i in range(1, way.size()):
+		var l := way[i].distance_to(way[i - 1])
+		if l >= left: c = way[i - 1].lerp(way[i], left / maxf(l, .01)); break
+		left -= l
+	var back := cover; var from := last_seen_pos if _t - last_seen_t < 8.0 else (squad.foe if squad and squad.foe != Vector3.INF else to)
+	_find_cover(from, 6.5, Vector3.INF, c)
+	if cover == Vector3.INF: cover = back; rush = c
+	else: rush = cover
+	if not _far(rush, 2.0): rush = Vector3.INF; rest_t = _t; return false
+	rush_t = _t; dest = rush; sprint = true; may_fire = false; return true
+
 ## Behind a low wall: up to shoot, down when shot at or empty.
 func _peek(reloading: bool) -> void:
-	if crouch_ok and not reloading and soldier.suppression < 0.6: crouch = true; return
+	if crouch_ok and target_seen and not reloading and _shaken() < 0.6: crouch = true; return
 	if _t > peek_t:
 		peek_up = not peek_up
-		peek_t = _t + (randf_range(1.8, 3.4) if peek_up else randf_range(0.7, 1.4) + soldier.suppression * 1.2)
+		peek_t = _t + (randf_range(1.6, 2.6) + nerve * 1.4 if peek_up else randf_range(0.6, 1.3) + _shaken() * 1.5)
 	if _t - hit_t < 0.8: peek_up = false; peek_t = maxf(peek_t, _t + 0.9)
 	crouch = reloading or not peek_up
 	may_fire = may_fire and not crouch
 
 func _wary(kind: StringName) -> void:
 	var since := _t - last_seen_t
-	if soldier.suppression > 0.45 or _t - hit_t < 2.0:
+	if _shaken() > 0.45 or _t - hit_t < 2.0:
 		crouch = true
 		if cover == Vector3.INF and _t - cover_t > 2.0 and AiField.cover_left > 0 and last_seen_pos != Vector3.INF: _find_cover(last_seen_pos, 9.0, Vector3.INF)
 		if cover != Vector3.INF and _far(cover, 0.9): dest = cover; crouch = false; sprint = _far(cover, 3.0)
@@ -315,6 +405,7 @@ func _advance(kind: StringName, order: Dictionary) -> void:
 		dest = _route(gp); pace = 0.62 if slow and kind == &"auto" else 1.0
 		var free := _t - contact_t > 8.0 and not _enemy_close()
 		sprint = free and not slow and _far(gp, 25.0) and (hurry or not pushing)
+		if squad and squad.anchor and _far(gp, 5.0): sprint = true      # keep level with the player
 		return
 	# there: take cover facing the enemy side, get low, watch
 	if soldier.ammo < int(_wpn.mag) * 0.5: soldier.cmd.reload = true
@@ -340,7 +431,7 @@ func _retreat() -> bool:
 			else: crouch = true; may_fire = target_seen and _p.distance_to(target.global_position) < 14.0
 		else: crouch = true; may_fire = target_seen
 		return true
-	if soldier.hp > soldier.max_hp * 0.32 or _t - contact_t > 5.0 or _t - retreat_cd < 25.0: return false
+	if soldier.hp > soldier.max_hp * lerpf(.52, .14, nerve) or _t - contact_t > 5.0 or _t - retreat_cd < 25.0: return false
 	retreat_until = _t + 14.0; retreat_cd = _t
 	var danger := last_seen_pos if last_seen_pos != Vector3.INF else _p + face_dir * 30.0
 	cover = Vector3.INF
@@ -376,13 +467,13 @@ func _set_cover(c: Vector3, from: Vector3) -> void:
 	cover = c; cover_from = from; cover_t = _t; peek_up = false; peek_t = 0.0
 	AiField.claims[soldier.get_instance_id()] = c
 
-func _find_cover(from: Vector3, radius: float, near: Vector3) -> void:
+func _find_cover(from: Vector3, radius: float, near: Vector3, about := Vector3.INF) -> void:
 	AiField.cover_left -= 1; cover = Vector3.INF; cover_t = _t; AiField.claims.erase(soldier.get_instance_id())
 	var best := -INF; var pick := Vector3.INF; var foe := from + Vector3.UP * 1.4; var toward := _flat(from - _p)
 	var a0 := randf() * TAU
 	for i in 11:
-		var c := _p
-		if i > 0: var a := a0 + i * 2.4; c = _p + Vector3(cos(a), 0, sin(a)) * radius * sqrt(i / 10.0)
+		var mid := _p if about == Vector3.INF else about; var c := mid
+		if i > 0: var a := a0 + i * 2.4; c = mid + Vector3(cos(a), 0, sin(a)) * radius * sqrt(i / 10.0)
 		_q.from = c + Vector3.UP * 2.0; _q.to = c + Vector3.DOWN * 2.5
 		var h := _space.intersect_ray(_q)
 		if h.is_empty() or absf(h.position.y - _p.y) > 1.6 or h.normal.y < 0.7: continue
@@ -393,10 +484,10 @@ func _find_cover(from: Vector3, radius: float, near: Vector3) -> void:
 		var open := not _blocked(c + Vector3.UP * STAND_EYE, c + Vector3.UP * STAND_EYE + (foe - c - Vector3.UP * STAND_EYE).normalized() * 9.0)
 		var taken := false
 		for k in AiField.claims:
-			if k != soldier.get_instance_id() and AiField.claims[k].distance_squared_to(c) < 2.2: taken = true; break
+			if k != soldier.get_instance_id() and AiField.claims[k].distance_squared_to(c) < 9.0: taken = true; break
 		if taken: continue
-		if i > 0 and _blocked(_p + Vector3.UP * 1.0, c + Vector3.UP * 1.0): continue
-		var v := (3.0 if open else 0.0) - _p.distance_to(c) * 0.35 + toward.dot(_flat(c - _p)) * (0.8 if pushing else -0.4)
+		if i > 0 and _blocked(mid + Vector3.UP * 1.0, c + Vector3.UP * 1.0): continue
+		var v := (3.0 if open else 0.0) - mid.distance_to(c) * 0.35 + toward.dot(_flat(c - _p)) * (0.8 if pushing else -0.4)
 		if v > best: best = v; pick = c
 	if pick != Vector3.INF: _set_cover(pick, from)
 
@@ -408,29 +499,37 @@ func _skills() -> void:
 	skill_wait -= THINK
 	if skill_wait > 0.0: return
 	var foe: int = 1 - soldier.side
-	var known := last_seen_pos != Vector3.INF and _t - last_seen_t < 6.0
-	var d := _p.distance_to(last_seen_pos) if known else INF
-	var group := AiField.count_near(foe, last_seen_pos, 6.0) if known else 0
-	var hidden: bool = known and (not target_seen or head_only or (is_instance_valid(target) and target is Soldier and target.crouched))
-	var here: int = AiField.count_near(soldier.side, _p, 10.0)
+	var known := last_seen_pos != Vector3.INF and _t - last_seen_t < 8.0
+	var at := last_seen_pos
+	if not known and squad and squad.foes > 0 and task != &"": known = true; at = squad.foe      # somebody else in the squad sees them
+	var d := _p.distance_to(at) if known else INF
+	var group := AiField.count_near(foe, at, 7.0) if known else 0
+	var hidden: bool = known and (not target_seen or head_only or (is_instance_valid(target) and target is Soldier and (target.crouched or target.velocity.length_squared() < 1.0)))
+	var here: int = AiField.count_near(soldier.side, _p, 11.0); var hot := _t - contact_t < 5.0
+	var eager := nerve + (.35 if task == &"assault" else (.15 if task == &"flank" else 0.0))
 	match soldier.role:
 		&"rifleman":
-			if known and d > 9.0 and d < 27.0 and (group >= 2 or hidden) and soldier.skill_ready(0) and not _friends_near(last_seen_pos, 8.5): _use(1, last_seen_pos)
-			elif target_seen and d < 55.0 and (soldier.hp < soldier.max_hp * 0.7 or pushing) and soldier.skill_ready(1): _use(2)
+			if known and d > 8.0 and d < 31.0 and (group >= 2 or hidden or task == &"assault") and soldier.skill_ready(0) and not _friends_near(at, 8.0): _use(1, at)
+			elif hot and soldier.skill_ready(1) and (soldier.hp < soldier.max_hp * .75 or task == &"assault" or (target_seen and d < 45.0 and eager > .55)): _use(2)
 		&"lmg":
-			if target_seen and dest == Vector3.INF and d > 18.0 and soldier.skill_ready(0) and not soldier.deployed: _use(1, last_seen_pos)
-			elif known and (group >= 2 or hidden) and soldier.skill_ready(1): _use(2, last_seen_pos)
+			if target_seen and dest == Vector3.INF and d > 14.0 and soldier.skill_ready(0) and not soldier.deployed: _use(1, at)
+			elif known and hot and (group >= 2 or hidden or task == &"base") and soldier.ammo > 8 and soldier.skill_ready(1): _use(2, at)
 		&"grenadier":
-			if known and d > 24.0 and d < 95.0 and group >= 3 and soldier.skill_ready(1) and not _friends_near(last_seen_pos, 15.0): _use(2, last_seen_pos)
-			elif known and d > 16.0 and d < 75.0 and (group >= 2 or hidden) and soldier.skill_ready(0) and not _friends_near(last_seen_pos, 8.5): _use(1, last_seen_pos)
+			if known and d > 22.0 and d < 100.0 and (group >= 2 or (task != &"" and squad and squad.foes >= 3)) and soldier.skill_ready(1) and not _friends_near(at, 13.0): _use(2, at)
+			elif known and d > 14.0 and d < 85.0 and (hidden or group >= 2 or eager > .6) and soldier.skill_ready(0) and not _friends_near(at, 8.5): _use(1, at)
 		&"medic":
-			if here >= 3 and _t - contact_t < 2.0 and soldier.skill_ready(1): _use(2)
+			if soldier.skill_ready(1) and here >= 2 and hot and _hurt_near(): _use(2)
 		&"sniper":
-			if known and (soldier.hp < soldier.max_hp * 0.6 or soldier.suppression > 0.6) and d > 12.0 and soldier.skill_ready(0): _use(1, _p.lerp(last_seen_pos, clampf(9.0 / d, 0.1, 0.5)))
-			elif target_seen and d > 45.0 and soldier.skill_ready(1): _use(2)
+			var cover_them: bool = known and squad != null and (task == &"withdraw" or squad.state == Squad.ASSAULT) and d > 14.0
+			if known and soldier.skill_ready(0) and d > 12.0 and (cover_them or soldier.hp < soldier.max_hp * .7 or soldier.suppression > .5): _use(1, _p.lerp(at, clampf((22.0 if cover_them else 9.0) / d, .1, .6)))
+			elif target_seen and d > 32.0 and soldier.skill_ready(1): _use(2)
+func _hurt_near() -> bool:
+	var n := 0.0
+	for m in AiField.men[soldier.side]: if m.global_position.distance_squared_to(_p) < 100.0: n += (1.0 - m.hp / m.max_hp) + m.suppression * .5
+	return n > .7
 
 func _use(slot_: int, at := Vector3.INF) -> void:
-	skill_wait = randf_range(2.5, 6.0); skill_aim = at; skill_hold = 0.35 if at != Vector3.INF else 0.0
+	skill_wait = randf_range(1.2, 3.0) - nerve; AiField.skills[soldier.side] += 1; skill_aim = at; skill_hold = 0.35 if at != Vector3.INF else 0.0
 	if slot_ == 1: skill1 = true
 	else: skill2 = true
 
@@ -486,11 +585,11 @@ func _aim(dt: float, mv: Vector3) -> void:
 		tp.y += _aim_height(target) + (0.36 if head_only else 0.0)
 		dist = maxf(_eye.distance_to(tp), 0.5); want = (tp - _eye) / dist
 		var tv: Vector3 = target.velocity if "velocity" in target else Vector3.ZERO
-		var mult: float = AIM[clampi(Match.difficulty, 0, 2)]
-		var floor_: float = 0.0072 * mult * (1.0 + mv.length() * 1.3) * (1.0 + tv.length() * 0.22) * (1.0 + soldier.suppression * 1.8)
+		var mult: float = AIM[_skill()]
+		var floor_: float = 0.0072 * mult * (1.0 + mv.length() * 1.3) * (1.0 + tv.length() * 0.22) * (1.0 + _shaken() * 1.9) * (1.0 + 2.6 * murk * murk + .9 * murk)
 		if _model == &"sniper": floor_ *= 0.45
 		elif _model == &"smg": floor_ *= 1.5
-		if target_seen: on_target += dt; err = maxf(lerpf(err, floor_, 1.0 - exp(-dt / 1.2)), 0.001)
+		if target_seen: on_target += dt; err = maxf(lerpf(err, floor_, 1.0 - exp(-dt / (1.2 + murk * 1.8))), 0.001)
 		if _t > err_next: err_next = _t + randf_range(0.3, 0.55); err_goal = Vector2(randfn(0.0, 1.0), randfn(0.0, 0.75)).limit_length(2.4)
 		err_off = err_off.lerp(err_goal, 1.0 - exp(-dt * 9.0))
 		var right := want.cross(Vector3.UP).normalized()
@@ -510,7 +609,9 @@ func _aim(dt: float, mv: Vector3) -> void:
 ## Trigger discipline: semi-automatic clicks, short bursts, and never through a friend.
 func _trigger(dt: float) -> bool:
 	fire_wait -= dt
-	var suppressing: bool = _model == &"lmg" and not target_seen and last_seen_pos != Vector3.INF and _t - last_seen_t < 3.0 and _t - hit_t > 1.0
+	if guard_range > 0.0 and target_seen and _hold_fire(): return false
+	var suppressing: bool = not target_seen and last_seen_pos != Vector3.INF and not crouch and _t - hit_t > 1.0 and _t - last_seen_t < (6.0 if _model == &"lmg" else 4.0) and (_model == &"lmg" or task == &"base" or (task == &"flank" and rush == Vector3.INF)) and soldier.role not in [&"sniper", &"medic"]
+	if _model == &"lmg" and burst > 0.0: gun_t += dt
 	if (not may_fire and not suppressing) or react_left > 0.0 or soldier.ammo <= 0 or soldier.cmd.sprint:
 		burst = 0.0; return false
 	if burst > 0.0:
@@ -527,12 +628,18 @@ func _trigger(dt: float) -> bool:
 			_friend_wait = 0.0; _dodge = Vector3(-look.z, 0, look.x).normalized() * (1.0 if randf() < 0.5 else -1.0); _dodge_t = _t + 0.7
 		return false
 	_friend_wait = 0.0
-	var rush := clampf(d / 60.0, 0.0, 1.3)
+	var far := clampf(d / 60.0, 0.0, 1.3) + (.9 if suppressing and _model != &"lmg" else 0.0)
 	match _model:
-		&"lmg": burst = randf_range(5, 10) * 60.0 / float(_wpn.rpm); fire_wait = randf_range(0.5, 0.9) + rush * 0.35
-		&"smg": burst = randf_range(3, 6) * 60.0 / float(_wpn.rpm); fire_wait = randf_range(0.35, 0.6) + rush * 0.4
+		&"lmg": burst = randf_range(5, 10) * 60.0 / float(_wpn.rpm); fire_wait = randf_range(0.5, 0.9) + far * 0.35
+		&"smg": burst = randf_range(3, 6) * 60.0 / float(_wpn.rpm); fire_wait = randf_range(0.35, 0.6) + far * 0.4
 		&"sniper": fire_wait = randf_range(1.6, 2.6)
-		_: fire_wait = randf_range(0.42, 0.7) + rush * 0.45
+		_: fire_wait = randf_range(0.42, 0.7) + far * 0.45
+	return true
+
+## Defenders let them come, unless they are already in a fight.
+func _hold_fire() -> bool:
+	if not is_instance_valid(target) or _p.distance_to(target.global_position) < guard_range or _t - hit_t < 10.0 or soldier.suppression > .15 or soldier.since_shot < 8.0: return false
+	for m in AiField.men[soldier.side]: if m.since_shot < 4.0 and m.global_position.distance_squared_to(_p) < 1200.0: return false
 	return true
 
 func _friend_in_line() -> bool:

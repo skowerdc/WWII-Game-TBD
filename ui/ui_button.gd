@@ -38,6 +38,9 @@ func _draw() -> void:
 		if _h > 0.0: draw_rect(Rect2(0, y - 11, 2, 22), Color(UiKit.BRASS, _h))
 		UiKit.text(self, caption, 4 + 14 * _h, y, fs, Color(col, 0.78 + 0.22 * _h), 0, 500, true)
 		return
+	if kind == &"war":        # the one big red button
+		draw_colored_polygon(PackedVector2Array([Vector2(0, 5), Vector2(size.x, 0), Vector2(size.x - 9, size.y - 4), Vector2(7, size.y)]), Color("e0221a").lerp(Color("ff4a26"), _h)); if has_focus() or _h > 0.0: draw_polyline(PackedVector2Array([Vector2(0, 5), Vector2(size.x, 0), Vector2(size.x - 9, size.y - 4), Vector2(7, size.y), Vector2(0, 5)]), Color("ffd21e"), 3.0, true)
+		UiKit.text(self, caption.to_upper(), size.x * .5, y, fs, Color("fff3d2"), 1, 500, true, UiKit.comic()); return
 	if kind == &"tab":
 		var c := UiKit.CREAM if on else UiKit.DIM.lerp(UiKit.CREAM, _h)
 		if left:

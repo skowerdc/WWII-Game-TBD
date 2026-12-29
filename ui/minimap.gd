@@ -112,8 +112,8 @@ func _objective(side: int) -> void:
 	var me = Match.player_soldier
 	if not is_instance_valid(me) or not me.alive: return
 	var g := SoldierHud.goal_point(me)
-	if g < 0: return
-	var a := to_map(me.global_position); var b := to_map(Defs.POINTS[g].pos); var c := Color("8e1c12"); var t := Time.get_ticks_msec() * .001
+	if g < -1: return
+	var a := to_map(me.global_position); var b := to_map(SoldierHud.goal_pos(g, side)); var c := Color("8e1c12"); var t := Time.get_ticks_msec() * .001
 	_dots.draw_dashed_line(a, b.move_toward(a, 13), c, 2.2, 6.0, true, true)
 	for i in 2: _dots.draw_arc(b, 12.5 + i * 2.0 + sin(t * 4.0) * 1.2, .5 + i, .5 + i + TAU * .93, 28, c, 2.0, true)
 ## Lane curve in map pixels, cut short before the enemy base. Kept until the size or side changes.

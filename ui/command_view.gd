@@ -1,6 +1,7 @@
 class_name CommandView
 extends Node3D
 ## Red Alert 2 style command camera, selection and orders. All decisions go through Match.issue().
+signal pushed(text: String)
 signal selection_changed
 signal armed_changed(on: bool)
 const PITCH := deg_to_rad(50.0)
@@ -214,8 +215,9 @@ func _button(e: InputEventMouseButton) -> void:
 		MOUSE_BUTTON_RIGHT:
 			if not e.pressed: return
 			if armed: _arm(false); return
-			if selected.is_empty(): return
-			var foe := pick_enemy(e.position)
+			var foe := pick_enemy(e.position); var g := ground_at(e.position)
+			if selected.is_empty(): push(foe.global_position if foe else g); return
+			if foe == null and Match.director[Match.player_side].objective_at(g) != -9: push(g); return
 			if foe: order(&"attack_move", foe.global_position, foe)
 			else: order(&"move", ground_at(e.position))
 		MOUSE_BUTTON_MIDDLE: _panning = e.pressed
@@ -314,6 +316,15 @@ func order(kind: StringName, pos := Vector3.ZERO, target: Object = null) -> void
 	overlay.mark(kind if target == null else &"attack_move", pos if kind != &"hold" and kind != &"auto" else Vector3.INF)
 	UiKit.sfx(&"order")
 
+## Take this place. With nobody selected the nearest free men go, otherwise the selected ones.
+func push(at: Vector3) -> void:
+	ordered_once = true; var side := Match.player_side; var d = Match.director[side]
+	if d == null: return
+	var units := selected.duplicate(); Match.issue(side, &"push", {"pos": at, "units": units})
+	var n := 0; var id: int = d.objective_at(at)
+	for c in d.calls: if not c.mine and c.pos.distance_to(at if id == -9 else d.objective_pos(id)) < 12.0: n = c.men.size()
+	overlay.mark(&"attack_move", at); UiKit.sfx(&"order"); pushed.emit("%d men pushing to %s" % [n, d.objective_name(id)] if n else "No free men near there")
+
 ## Take over the selected soldier, else the one nearest to the cursor or the screen centre.
 func take_control() -> void:
 	var own := own_units()
@@ -330,7 +341,8 @@ func take_control() -> void:
 
 func from_minimap(world: Vector3, button: int) -> void:
 	world.y = height(world)
-	if button == MOUSE_BUTTON_RIGHT: order(&"move", world)
+	if button == MOUSE_BUTTON_RIGHT and (selected.is_empty() or Match.director[Match.player_side].objective_at(world) != -9): push(world)
+	elif button == MOUSE_BUTTON_RIGHT: order(&"move", world)
 	elif armed: order(&"attack_move", world); _arm(false)
 	else: focus_on(world)
 

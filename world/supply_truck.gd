@@ -17,6 +17,7 @@ var _hold := false
 var _wheels: Array = []
 var _y := 0.0
 var _own: Array[RID] = []
+var _motor: AudioStreamPlayer3D = null
 
 static func create(p_side: int, p_lane: int, from: Vector3) -> SupplyTruck:
 	var t := SupplyTruck.new(); t.side = p_side; t.lane = p_lane; t._d = AiField.lane_at(p_lane, from)
@@ -31,7 +32,7 @@ func _ready() -> void:
 	var c := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = Vector3(2.1, 1.9, 5.8); c.shape = b; c.position.y = 1.45; add_child(c)
 	var dir := _dir(); rotation.y = atan2(-dir.x, -dir.z)
 	Match.trucks.append(self)
-	if DisplayServer.get_name() != "headless": _visuals()
+	if DisplayServer.get_name() != "headless": _visuals(); _motor = Sfx.engine(self)
 	_tanks(); reset_physics_interpolation.call_deferred()
 
 func _exit_tree() -> void: Match.trucks.erase(self)
@@ -67,6 +68,7 @@ func _physics_process(dt: float) -> void:
 	p.y = _y; velocity = dir * _speed
 	global_position = global_position.lerp(p, minf(1.0, dt * 6.0)) if global_position.distance_to(p) < 6.0 else p
 	rotation.y = lerp_angle(rotation.y, atan2(-dir.x, -dir.z), minf(1.0, dt * 3.0))
+	if _motor: _motor.pitch_scale = lerpf(.8, 1.25, clampf(_speed / SPEED, 0.0, 1.4)); if not alive: _motor.stop()
 	for w in _wheels: w.rotate_object_local(Vector3.LEFT, _speed * dt / 0.48)
 
 ## Red fuel tank on each side behind the cab. Three rifle hits and the whole truck goes up.
@@ -95,7 +97,7 @@ func take_damage(amount: float, _zone: StringName, _from: Vector3, attacker, _bl
 	if not alive: return
 	hp -= amount
 	if hp > 0.0: return
-	alive = false; Match.trucks.erase(self)
+	alive = false; Match.trucks.erase(self); if _motor: _motor.stop()
 	collision_layer = 0; for c in get_children(): if c is FuelTank: c.collision_layer = 0
 	Events.truck_destroyed.emit(side, global_position)
 	Ballistics.explode.call_deferred(global_position + Vector3.UP * 0.8, boom, 110.0, attacker if is_instance_valid(attacker) else null)

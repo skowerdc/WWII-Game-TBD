@@ -126,10 +126,13 @@ func _draw_sights() -> void:
 func _call_orders(me: Object) -> void:
 	if me == null: return
 	var st := UiKit.state(); var g := goal_point(me)
-	if st == null or g < 0: return
-	var lane: String = ["North road", "Center road", "South road"][me.lane]; var mine: bool = Minimap.point_owner(g) == me.side
+	if st == null or g < -1: return
+	if g == -1: _tell("Take their HQ"); return
+	var lane: String = ["North road", "Center road", "South road"][Defs.POINTS[g].lane]; var mine: bool = Minimap.point_owner(g) == me.side
 	var s := "%s: %s the %s" % [lane, "hold" if mine else ("push on" if st.stance > .7 else ("creep up to" if st.stance < .25 else "take")), Defs.POINTS[g].name]
-	if s != _orders: _orders = s; _orders_t = 6.0
+	_tell(s)
+func _tell(s: String) -> void: if s != _orders: _orders = s; _orders_t = 6.0
+static func goal_pos(g: int, side: int) -> Vector3: return Defs.BASE_POS[1 - side] if g < 0 else Defs.POINTS[g].pos
 func _draw_map_frame(ci: Control) -> void:
 	var r := Rect2(_map.position, _map.size); var p := Color("e2d6b4"); var strip := Rect2(r.position.x - 7, r.end.y, r.size.x + 14, 34)
 	for q: Rect2 in [Rect2(r.position - Vector2(7, 7), Vector2(r.size.x + 14, 7)), Rect2(r.position.x - 7, r.position.y, 7, r.size.y), Rect2(r.end.x, r.position.y, 7, r.size.y), strip]: ci.draw_rect(q, p)
@@ -205,12 +208,14 @@ func _draw_compass() -> void:
 		var p := Vector2(c.x + clampf(x, -half + 6, half - 6), c.y - 6); var z := 5.0 if i == goal else 3.0
 		ci.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -z), p + Vector2(z, 0), p + Vector2(0, z), p + Vector2(-z, 0)]), UiKit.BRASS if i == goal else UiKit.side_color(Minimap.point_owner(i)))
 	UiKit.vline(ci, c.x, c.y - 4, 12, Color.WHITE)
+	if goal == -1: UiKit.text(ci, "Take their HQ, %d m" % roundi((goal_pos(-1, me.side) - me.global_position).length()), c.x, c.y + 42, 18, UiKit.CREAM, 1, 600, true)
 	if goal >= 0:
 		var g: Dictionary = Defs.POINTS[goal]; var dist: float = (g.pos - me.global_position).length()
 		UiKit.text(ci, ("Hold the " if Minimap.point_owner(goal) == me.side else "Take the ") + String(g.name) + ("" if dist < Defs.CAPTURE_RADIUS else ", %d m" % roundi(dist)), c.x, c.y + 42, 18, UiKit.CREAM, 1, 600, true)
 
 ## Next point on this soldier's lane: the first one we do not hold, else the last one we do.
 static func goal_point(me: Object) -> int:
+	var boss = Match.director[me.side]; if boss and boss.lt.goal != -9: return boss.lt.goal
 	var best := -1; var bd := INF; var held := -1
 	for i in Defs.POINTS.size():
 		var d: Dictionary = Defs.POINTS[i]
