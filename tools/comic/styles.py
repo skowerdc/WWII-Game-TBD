@@ -5,7 +5,7 @@ def _w(n):
     def g(a,*k,**q): return f(a.astype('f4') if getattr(a,'dtype',None)==np.float64 else a,*k,**q)
     setattr(cv2,n,g)
 for _n in('GaussianBlur','Sobel','Laplacian','bilateralFilter','cvtColor','blur','remap','dilate','erode','morphologyEx','warpAffine'): _w(_n)
-W,H=1920,1080;F='/opt/lead/fonts/'
+LD='/tmp/layers';W,H=1920,1080;F='/opt/lead/fonts/'
 hx=lambda h:np.array([int(h[i:i+2],16)/255 for i in(0,2,4)],'f4')
 yy,xx=np.mgrid[:H,:W].astype('f4')
 def nz(n,oct=4,seed=0):
@@ -19,8 +19,8 @@ def over(o,c,m): m=np.clip(m,0,1);return o*(1-m[...,None])+np.asarray(c,'f4')*m[
 def dil(m,k): return cv2.dilate(m.astype('f4'),cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(k,k)))
 class V: pass
 def load(v):
-    o=V();rd=lambda k:cv2.imread(f'/tmp/layers/{v}_{k}.png')[...,::-1].astype('f4')/255
-    o.v=v;o.C=rd('flat');lit=rd('lit');o.id=rd('id');d=cv2.imread(f'/tmp/layers/{v}_depth.png')[...,::-1].astype('f4')
+    o=V();rd=lambda k:cv2.imread(f'{LD}/{v}_{k}.png')[...,::-1].astype('f4')/255
+    o.v=v;o.C=rd('flat');lit=rd('lit');o.id=rd('id');d=cv2.imread(f'{LD}/{v}_depth.png')[...,::-1].astype('f4')
     q=d[...,0]+d[...,1]/255
     for _ in range(3): md=cv2.medianBlur(q.astype('f4'),5);q=np.where(np.abs(q-md)>.45,np.where(np.abs(q-md)<1.2,q-np.round(q-md),q),q)
     q=q.astype('f4');raw=np.exp(q/255*np.log(6000.))/10;o.sky=(raw>420).astype('f4');o.Z=np.where(o.sky>.5,6000,raw).astype('f4')
@@ -50,7 +50,7 @@ def load(v):
         big=bl(gr*(1-dil(o.sil,9)),6)>.8;q=(cv2.erode(big.astype('f4'),np.ones((9,9)))>.5)&(o.L>-1);o.ground=bl(q.astype('f4'),3)
         c2=cv2.bilateralFilter(bl(o.C,7),9,.08,9);o.C=o.C*(1-o.ground[...,None]*.88)+c2*o.ground[...,None]*.88;o.tex=o.tex*(1-o.ground)+o.ground*o.tex*(N120>1.1)*.8
         h=cv2.cvtColor(o.C.astype('f4'),cv2.COLOR_RGB2HSV);w=((h[...,0]>18)&(h[...,0]<48)&(o.men<.5));h[...,1]=np.where(w,np.minimum(h[...,1],.30),h[...,1]);o.C=cv2.cvtColor(h,cv2.COLOR_HSV2RGB)
-    o.js=json.load(open(f'/tmp/layers/{v}.json'));return o
+    o.js=json.load(open(f'{LD}/{v}.json'));return o
 def warp(a,amp=1.3,seed=0):
     s=1.0 if seed==0 else -1.0
     return cv2.remap(a,xx+N30*amp*s,yy+N120*amp,cv2.INTER_LINEAR,borderMode=1)
