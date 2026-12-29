@@ -51,12 +51,16 @@ func clear() -> void:
 	for g in _gibs + _guns: if is_instance_valid(g): g.queue_free()
 	_gibs.clear(); _guns.clear(); _spurts.clear(); _pools_growing.clear(); _splat_n = 0; _splat_tot = 0; _splats.multimesh.visible_instance_count = 0
 	for b in _blasts: b.n.visible = false; b.l.visible = false
+	for id in _pools: for c in _pools[id].a: c.emitting = false; c.visible = false
+	for f in _flashes: f.n.visible = false
 	Ballistics.smokes.clear()
 ## Shows every effect once behind the loading screen, so the graphics card has all shaders ready before the first explosion.
 func warm(at: Vector3) -> void:
 	if off: return
 	for id in _pools: burst(id, at, Vector3.UP, .3)
 	_blast(at, .3); splat(at, Vector3.UP, .3); var f: Dictionary = _flashes[0]; f.t = 0.0; f.len = .2; f.n.visible = true; f.n.global_position = at
+func leak(at: Vector3) -> void:
+	burst(&"spark", at, Vector3.UP, 1.2); burst(&"fire", at, Vector3.UP, .18)
 func gore() -> bool: return Settings.g(&"gore")
 
 func _blob(n: int, power: float, rough: float) -> ImageTexture:
@@ -100,7 +104,7 @@ func burst(id: StringName, pos: Vector3, dir := Vector3.UP, scale := 1.0) -> voi
 	var cam := get_viewport().get_camera_3d()
 	if cam and cam.global_position.distance_squared_to(pos) > 32000.0: return
 	var pl: Dictionary = _pools[id]; var c: CPUParticles3D = pl.a[pl.i]; pl.i = (pl.i + 1) % pl.a.size()
-	c.global_transform = Transform3D(Basis.looking_at(dir, Vector3.UP if absf(dir.normalized().y) < .95 else Vector3.RIGHT).scaled(Vector3.ONE * scale), pos); c.restart(); c.emitting = true
+	c.global_transform = Transform3D(Basis.looking_at(dir, Vector3.UP if absf(dir.normalized().y) < .95 else Vector3.RIGHT).scaled(Vector3.ONE * scale), pos); c.visible = true; c.restart(); c.emitting = true
 
 func shot(s: Soldier, muzzle: Vector3, end: Vector3) -> void:
 	if off: return
@@ -176,7 +180,7 @@ func explosion(pos: Vector3, radius: float) -> void:
 	if off: return
 	Sfx.play(&"explosion", pos); var k := radius / 6.0
 	_blast(pos, k); burst(&"ember", pos + Vector3.UP * .5, Vector3.UP, k); burst(&"boom_smoke", pos + Vector3.UP * .6, Vector3.UP, k); burst(&"boom_dirt", pos, Vector3.UP, k); burst(&"dust", pos, Vector3.UP, 3.0 * k)
-	var f: Dictionary = _flashes.pop_front(); _flashes.append(f); f.t = 0.0; f.len = .16; f.n.visible = true; f.n.global_position = pos + Vector3.UP; f.m.scale = Vector3.ONE * 3.4 * k; f.l.visible = true; f.l.light_energy = 9.0; f.l.omni_range = 18.0
+	var f: Dictionary = _flashes.pop_front(); _flashes.append(f); f.t = 0.0; f.len = .16; f.n.visible = true; f.n.global_position = pos + Vector3.UP; f.m.scale = Vector3.ONE * 1.7 * k; f.l.visible = true; f.l.light_energy = 9.0; f.l.omni_range = 18.0
 	var pc = Match.world.get_node_or_null(^"../PlayerControl") if Match.world else null
 	if pc and is_instance_valid(Match.player_soldier): pc.shake(clampf(1.3 - Match.player_soldier.global_position.distance_to(pos) / 28.0, 0, 1))
 func _blast(pos: Vector3, k: float) -> void:

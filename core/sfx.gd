@@ -1,8 +1,8 @@
 extends Node
 ## Sound: pooled 3D voices plus UI and ambience. Names match assets/sfx/*.wav; a trailing number means random variants.
 const VARIANTS := {&"step": 4, &"flesh": 3, &"pain": 2, &"death": 2}
-const LOUD := {&"explosion": 260.0, &"shot_far": 500.0, &"step": 16.0, &"flesh": 40.0, &"gore": 45.0, &"ping": 60.0, &"whiz": 20.0, &"reload": 18.0, &"clink": 35.0}
-const GAIN := {&"step": -14.0, &"whiz": -4.0, &"explosion": 5.0, &"reload": -5.0, &"ping": -5.0, &"pain": -4.0, &"death": -2.0, &"clink": -6.0}
+const LOUD := {&"explosion": 260.0, &"shot_far": 500.0, &"step": 11.0, &"flesh": 40.0, &"gore": 45.0, &"ping": 60.0, &"whiz": 20.0, &"reload": 18.0, &"clink": 35.0}
+const GAIN := {&"step": -27.0, &"whiz": -4.0, &"explosion": 5.0, &"reload": -5.0, &"ping": -5.0, &"pain": -4.0, &"death": -2.0, &"clink": -6.0}
 var _lib := {}
 var _pool: Array[AudioStreamPlayer3D] = []
 var _next := 0

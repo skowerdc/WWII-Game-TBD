@@ -4,6 +4,7 @@ extends Control
 signal picked(world: Vector3, button: int)     ## click or drag with the left button, click with the right
 signal hovered_point(id: int)
 var paper := false
+var field := false                              ## the small folded map a soldier carries: arrows and the next objective, no numbers
 var view := PackedVector3Array()               ## ground corners of the camera, set by CommandView
 var _dots: Control
 var _cam: Control
@@ -67,7 +68,8 @@ func _draw_dots() -> void:
 		d.draw_arc(p, rad, 0, TAU, 32, UiKit.INK, 1.2, true)
 		UiKit.text(d, String(pt.name)[0], p.x, p.y, roundi(11 * k) + 2, Color("efe6cc") if who >= 0 else UiKit.INK, 1, 600)
 		if (who == -1 and absf(pr) > 0.02) or (who == 0 and pr > -0.98) or (who == 1 and pr < 0.98): d.draw_arc(p, rad + 4.0, -PI / 2, -PI / 2 + TAU * clampf(absf(pr), 0.04, 1), 32, UiKit.INK_TEAM[0 if pr < 0 else 1], 2.5, true)
-		if paper: _name(pt.name, p + Vector2(0, rad + 14))
+		if paper and not field: _name(pt.name, p + Vector2(0, rad + 14))
+	if field: _objective(side)
 	for t in Match.trucks:
 		if not is_instance_valid(t) or t.get("alive") == false: continue
 		var p := to_map(t.global_position); var z := Vector2(8, 5) * k
@@ -98,12 +100,22 @@ func _draw_lanes(side: int) -> void:
 	var sum: float = maxf(0.001, st.lanes[0] + st.lanes[1] + st.lanes[2])
 	for l in 3:
 		var share: float = st.lanes[l] / sum; var a := _arrow(l, side); var last := a.size() - 1
-		var w := lerpf(1.5, 11.0, share); var c := Color(UiKit.INK_TEAM[side], 0.70 if share > 0.02 else 0.25)
+		var w := lerpf(1.5, 11.0, share) * (.55 if field else 1.0); var c := Color(UiKit.INK_TEAM[side], 0.70 if share > 0.02 else 0.25)
 		_dots.draw_polyline(a, c, w, true)
 		var e := a[last]; var d := (e - a[last - 3]).normalized(); var h := w + 7.0
 		_dots.draw_polyline(PackedVector2Array([e - d * h + d.orthogonal() * h * 0.8, e + d * 2, e - d * h - d.orthogonal() * h * 0.8]), c, maxf(2.5, w * 0.55), true)
+		if field: continue
 		var m := a[int(last * [0.36, 0.30, 0.42][l])]; var s := "%d%%" % roundi(share * 100)
 		_dots.draw_circle(m, 15, Color("efe6cc", 0.94), true, -1, true); _dots.draw_arc(m, 15, 0, TAU, 32, Color(UiKit.INK_TEAM[side], 0.9), 1.3, true); UiKit.text(_dots, s, m.x, m.y, 16, UiKit.INK, 1, 600)
+## Grease pencil: a dashed line from you to the next objective, with a ring around it.
+func _objective(side: int) -> void:
+	var me = Match.player_soldier
+	if not is_instance_valid(me) or not me.alive: return
+	var g := SoldierHud.goal_point(me)
+	if g < 0: return
+	var a := to_map(me.global_position); var b := to_map(Defs.POINTS[g].pos); var c := Color("8e1c12"); var t := Time.get_ticks_msec() * .001
+	_dots.draw_dashed_line(a, b.move_toward(a, 13), c, 2.2, 6.0, true, true)
+	for i in 2: _dots.draw_arc(b, 12.5 + i * 2.0 + sin(t * 4.0) * 1.2, .5 + i, .5 + i + TAU * .93, 28, c, 2.0, true)
 ## Lane curve in map pixels, cut short before the enemy base. Kept until the size or side changes.
 func _arrow(l: int, side: int) -> PackedVector2Array:
 	var k := [l, side, size]

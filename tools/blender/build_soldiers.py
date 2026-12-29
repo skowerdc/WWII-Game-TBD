@@ -217,33 +217,42 @@ def helmet_paint(R, side, pal):
 
 
 def head_paint(R):
-	P, N = R.P, R.N; x, y, z = P[..., 0], P[..., 1], P[..., 2]; ax = abs(x); skin_base(R, SKIN); f = smooth(.0, -.045, z)  # f: face side
+	"""Inked comic face: three clean skin tones, hard shadow shapes, bold brows, lids and mouth."""
+	P = R.P; x, y, z = P[..., 0], P[..., 1], P[..., 2]; ax = abs(x); skin_base(R, SKIN * 1.10); f = smooth(.0, -.045, z)
 	G = lambda cx, cy, sx, sy: np.exp(-((ax - cx) / sx) ** 2 - ((y - cy) / sy) ** 2) * f
-	w = noise3(P + 2, 28, 3); xx = x + .0009 * noise3(P, 60, 2); yy = y + .0007 * noise3(P + 5, 60, 2)
-	R.mix(np.clip(.26 * G(.044, 1.640, .020, .017) + .30 * G(0, 1.637, .012, .010) + .18 * G(.074, 1.655, .010, .02), 0, 1) * (1 + .4 * w), rgb('9c5c48'))
-	pores = noise3(P, 520, 1); R.mul(1 + .035 * pores); R.h += pores * .00006
-	g = fibres(R.h.shape, R.rs, .5, .8); g2 = noise3(P, 330, 2)
-	jaw = smooth(1.630, 1.606, y + .10 * np.clip(ax - .045, 0, 1) * -1) * smooth(1.546, 1.562, y) * smooth(.040, -.01, z) * (1 - .75 * G(0, 1.605, .021, .005)); jaw = np.maximum(jaw, .85 * G(0, 1.6165, .024, .0055)); R.mix(np.clip(jaw * (.36 + .13 * g + .14 * g2), 0, .8), rgb('463c36')); R.h += .00008 * g * jaw
-	# broad light and shade that shapes the skull
-	R.mul(1 - .34 * G(.030, 1.668, .019, .009) - .22 * G(.012, 1.664, .006, .012)); R.mul(1 - .20 * G(.057, 1.622, .014, .020)); R.mul(1 + .13 * G(.050, 1.650, .013, .007) + .12 * G(0, 1.652, .0038, .020) + .08 * G(0, 1.577, .013, .008) + .08 * G(0, 1.704, .035, .010))
-	R.mul(1 - .20 * smooth(.050, .074, ax) * f); R.mul(1 - .30 * G(0, 1.6245, .014, .0035)); R.mul(1 - .20 * G(.0125, 1.634, .0025, .007) - .24 * G(.0145, 1.6300, .0028, .0032))
-	e, _ = sd_seg(ax, yy, (.0175, 1.628), (.0300, 1.6035)); R.mul(1 - .24 * np.exp(-(e / .0024) ** 2) * f + .07 * np.exp(-((e - .0045) / .003) ** 2) * f)
-	for y0 in (1.7055, 1.7135): R.mul(1 - .13 * np.exp(-((yy - y0 - .0015 * np.cos(ax * 70)) / .0010) ** 2) * smooth(.045, .03, ax) * f)  # forehead lines
-	# eyes: narrow, half shaded by the lid
-	ex, ey = .0310, 1.6655; hw_ = .0132; u = (ax - ex) / hw_; arch = np.clip(1 - np.abs(u) ** 2.1, 0, 1); ytop = ey + .0039 * arch ** .75 + .0006 * u; ybot = ey - .0032 * arch ** .9 + .0006 * u; ins = np.minimum(ytop - y, y - ybot); i = aa(-ins, .0008) * (abs(u) < 1) * f
-	R.mix(i, rgb('958a7e')); R.mul(1 - .35 * i * smooth(.55, 1.0, abs(u))); d = np.hypot(ax - ex, y - ey - .0004); R.mix(aa(d - .0050, .0007) * i, rgb('3d4644')); R.mix(aa(abs(d - .0047) - .0006, .0006) * i * .7, rgb('1d211f')); R.mix(aa(d - .0021, .0007) * i, rgb('0c0b0a')); R.mix(aa(np.hypot(x - np.sign(x) * ex + .0017, y - ey - .0020) - .0008, .0007) * i, (.8, .8, .78)); R.r[:] = np.where(i > .5, .25, R.r)
-	R.mul(1 - .42 * i * smooth(.0028, .0, ytop - y)); up = np.exp(-((y - ytop - .0004) / .0009) ** 2) * (abs(u) < 1.04) * f; R.mix(up * .85, rgb('21160f')); R.mul(1 - .28 * np.exp(-((y - ybot + .0004) / .0008) ** 2) * (abs(u) < .98) * f)
-	R.mul(1 - .38 * np.exp(-((y - ytop - .0040) / .0009) ** 2) * smooth(1.1, .8, abs(u)) * f); R.mul(1 - .22 * np.exp(-((y - ybot + .0052 - .0015 * u) / .0014) ** 2) * smooth(1.05, .6, abs(u)) * f); R.mul(1 - .3 * np.exp(-((ax - .0172) / .0014) ** 2 - ((y - ey) / .0022) ** 2) * f)
-	bx = (ax - .0320) / .0185; by = 1.6815 - .0038 * bx ** 2 + .0016 * bx; hair = fibres(R.h.shape, R.rs, 1.1, .5); b = np.exp(-((y - by) / np.where(bx < 0, .0036, .0026)) ** 2) * smooth(1.08, .82, abs(bx)) * f; R.mix(np.clip(b * (.78 + .30 * hair), 0, .95), rgb('33241a')); R.h += .0002 * b * hair
-	R.mix(.92 * np.exp(-(np.hypot((ax - .0066) * .8, (y - 1.6278) * 1.7) / .0030) ** 2) * f, rgb('2b1410'))  # nostrils
-	ml = 1.6060 + .0011 * np.cos(ax * 210) - .0007 * smooth(.012, .024, ax); m = np.exp(-((yy - ml) / .0010) ** 2) * smooth(.0245, .0195, ax) * f; ul = smooth(.0002, .0010, y - ml) * smooth(.0058, .0038, y - ml + .10 * ax) * smooth(.0235, .017, ax) * f; ll = smooth(.0002, .0012, ml - y) * smooth(.0074, .0052, ml - y + .12 * ax) * smooth(.022, .015, ax) * f
-	R.mix(ul * .42, rgb('7d4438')); R.mix(ll * .36, rgb('9a5d4d')); R.mul(1 + .10 * np.exp(-((y - ml + .0036) / .0014) ** 2) * ll); R.mix(m * .82, rgb('351a15')); R.mul(1 - .22 * G(0, 1.5950, .015, .0026)); R.mul(1 - .20 * np.exp(-(np.hypot(ax - .0245, (y - ml)) / .0022) ** 2) * f)
-	# hair: cropped sides and back
-	hl = np.where(z < .0, 1.735, np.interp(z, [0, .02, .06, .1], [1.70, 1.635, 1.605, 1.600])); h = smooth(-.008, .010, y - hl + .005 * noise3(P, 90, 2)) * smooth(-.028, -.012, z); h = np.maximum(h, smooth(1.728, 1.738, y)); s = fibres(R.h.shape, R.rs, .6, 3.5); R.mix(np.clip(h * .93, 0, 1), rgb('2c1f16')); R.mul(1 + h * .24 * s); R.h += h * s * .0004; R.r += .2 * h
-	R.mul(1 - .26 * smooth(1.668, 1.708, y) * f)
-	for y0 in (1.545, 1.532): R.mul(1 - .14 * np.exp(-((yy - y0 - .003 * np.cos(x * 60)) / .0018) ** 2))
-	R.mul(1 - .28 * smooth(1.566, 1.548, y) * smooth(1.525, 1.545, y) * f); R.mix(smooth(1.50, 1.47, y) * .35, rgb('5a3b2c'))
-	jl = np.interp(z, [-.07, -.03, 0, .02], [1.560, 1.580, 1.620, 1.690]); st = np.exp(-((y - jl) / .0050) ** 2) * smooth(-.062, -.050, z) * smooth(.018, .008, z); R.mul(1 - .3 * np.exp(-((y - jl + .006) / .003) ** 2) * smooth(-.06, -.05, z) * smooth(.018, .008, z)); R.mix(st * .85, rgb('5d553c'))  # chin strap
+	wob = noise3(P, 70, 2); yy = y + .0006 * wob; xx = ax + .0006 * noise3(P + 4, 70, 2)
+	edge = lambda v, t, s=.10: smooth(t - s, t + s, v + .05 * wob)      # painted edge, slightly soft
+	# warm blood tone in cheeks, nose and ears
+	R.mix(np.clip(.34 * G(.046, 1.641, .018, .012) + .38 * G(0, 1.634, .013, .009), 0, .5), rgb('b0604a'))
+	# shadow shapes: sockets, under brow, side of nose, under nose, cheek hollow, under lip, under jaw, temples
+	side = np.exp(-((xx - np.interp(y, [1.627, 1.642, 1.670], [.0150, .0120, .0105])) / .0034) ** 2) * smooth(1.626, 1.634, y) * smooth(1.676, 1.662, y) * f
+	sh = 1.25 * G(.030, 1.6735, .0185, .0062) + .95 * G(.0135, 1.668, .0062, .0095) + .85 * side + 1.15 * G(0, 1.6235, .0135, .0040) + .95 * np.exp(-((ax - (.056 - (y - 1.615) * -.35)) / .0085) ** 2 - ((y - 1.614) / .019) ** 2) * f + .85 * G(0, 1.5945, .0145, .0030)
+	sh = sh + .95 * smooth(.060, .076, ax) * smooth(1.60, 1.63, y) * f + .80 * smooth(1.571, 1.560, y) * smooth(1.50, 1.53, y)
+	R.mix(edge(sh, .55) * .62, SKIN * [.56, .47, .46]); R.mix(edge(sh, 1.02, .08) * .40, SKIN * [.34, .26, .27])
+	# light planes: cheekbone, bridge, tip, chin, brow
+	hi = G(.050, 1.6515, .012, .0050) + 1.05 * np.exp(-(ax / .0036) ** 2) * smooth(1.632, 1.640, y) * smooth(1.690, 1.676, y) * f + .9 * G(0, 1.577, .011, .0055) + .7 * G(.020, 1.700, .022, .006) + .8 * G(0, 1.6005, .009, .0016)
+	R.mix(edge(hi, .55) * .42, np.clip(SKIN * [1.62, 1.55, 1.45], 0, 1))
+	# stubble as one flat cool tone with a clean edge
+	jaw = smooth(1.624, 1.612, y + .16 * np.clip(ax - .040, 0, 1) * -1) * smooth(1.548, 1.560, y) * smooth(.035, -.005, z) * (1 - .95 * G(0, 1.603, .021, .0062)); R.mix(np.clip(jaw, 0, 1) * .30, rgb('4c4541'))
+	# eyes
+	ex, ey, hw_ = .0308, 1.6658, .0150; u = (ax - ex) / hw_; arch = np.clip(1 - np.abs(u) ** 2.2, 0, 1); ytop = ey + .0050 * arch ** .7 + .0010 * u; ybot = ey - .0036 * arch ** .9 + .0010 * u
+	ins = np.minimum(ytop - y, y - ybot); i = aa(-ins, .0007) * (abs(u) < 1) * f; R.mix(i, rgb('c9c1b0')); R.mul(1 - .38 * i * smooth(.0030, .0008, ytop - y))
+	d = np.hypot(ax - ex, y - ey - .0006); R.mix(aa(d - .0052, .0006) * i, rgb('41606b')); R.mix(aa(abs(d - .0050) - .0007, .0005) * i, rgb('141414')); R.mix(aa(d - .0025, .0006) * i, rgb('080808')); R.mix(aa(np.hypot(x - np.sign(x) * ex + .0018, y - ey - .0026) - .0011, .0005) * i, (.95, .95, .92)); R.r[:] = np.where(i > .5, .25, R.r)
+	ink = rgb('1b120d'); lid = np.exp(-(np.clip(np.abs(y - ytop - .0006) - (.0007 + .0006 * smooth(-.2, 1., u)), 0, 1) / .0006) ** 2) * smooth(1.16, 1.06, abs(u)) * f; R.mix(lid * .96, ink)
+	R.mix(np.exp(-((y - ybot + .0005) / .0007) ** 2) * smooth(-.5, .2, u) * smooth(1.04, .94, abs(u)) * .70 * f, ink); R.mix(np.exp(-((y - ytop - .0046 - .0005 * u) / .0007) ** 2) * smooth(1.05, .8, abs(u)) * .55 * f, ink)
+	R.mix(np.exp(-((y - ybot + .0052 - .0018 * u) / .0008) ** 2) * smooth(1.0, .5, abs(u)) * .30 * f, ink)
+	# brows: one bold tapering stroke
+	bx = (ax - .0310) / .0205; by = 1.6815 + .0030 * bx - .0040 * bx ** 2; th = np.interp(bx, [-1, -.7, .3, 1], [.0026, .0033, .0025, .0006]); R.mix(aa(abs(yy - by) - th, .0008) * (abs(bx) < 1) * f * .96, rgb('24170f'))
+	# nose, cheek crease, mouth, chin: drawn lines
+	R.mix(np.exp(-(np.hypot((ax - .0072) * .75, (y - 1.6272) * 1.7) / .0032) ** 2) * f * .95, rgb('1f0f0b'))
+	wl, _ = sd_seg(xx, yy, (.0165, 1.6275), (.0172, 1.6350)); R.mix(np.exp(-(wl / .0009) ** 2) * f * .62, ink)
+	e, t = sd_seg(xx, yy, (.0205, 1.6275), (.0330, 1.6045)); R.mix(np.exp(-(e / .0010) ** 2) * f * .55, rgb('3a1d15'))
+	ml = 1.6055 + .0012 * np.cos(ax * 210) - .0012 * smooth(.010, .026, ax); R.mix(smooth(.0002, .0010, y - ml) * smooth(.0056, .0040, y - ml + .10 * ax) * smooth(.0240, .019, ax) * f * .62, rgb('7a3a30')); R.mix(smooth(.0002, .0010, ml - y) * smooth(.0070, .0054, ml - y + .12 * ax) * smooth(.022, .017, ax) * f * .45, rgb('a65d4c'))
+	R.mix(aa(abs(yy - ml) - (.0009 - .00002 * ax * 1000 * .6), .0006) * smooth(.0270, .0235, ax) * f * .96, rgb('1f0f0b')); R.mix(np.exp(-((yy - 1.5935 + .10 * ax) / .0008) ** 2) * smooth(.013, .008, ax) * f * .5, rgb('3a1d15'))
+	for y0 in (1.704,): R.mix(np.exp(-((yy - y0 - .0018 * np.cos(ax * 70)) / .0008) ** 2) * smooth(.040, .028, ax) * f * .30, ink)
+	# hair: solid dark mass with a few lights
+	hl = np.where(z < .0, 1.735, np.interp(z, [0, .02, .06, .1], [1.70, 1.635, 1.605, 1.600])); h = smooth(-.004, .005, y - hl + .004 * noise3(P, 90, 2)) * smooth(-.026, -.014, z); h = np.maximum(h, smooth(1.728, 1.738, y)); s = fibres(R.h.shape, R.rs, .9, 3.5); R.mix(np.clip(h * .96, 0, 1), rgb('2a1c13')); R.mix(h * edge(s, .55) * .35, rgb('5a4230')); R.r += .2 * h
+	jl = np.interp(z, [-.07, -.03, 0, .02], [1.556, 1.576, 1.618, 1.690]); st = aa(abs(y - jl) - .0042, .0010) * smooth(-.062, -.052, z) * smooth(.018, .010, z); R.mix(aa(abs(y - jl) - .0056, .0010) * smooth(-.062, -.052, z) * smooth(.018, .010, z) * .7, ink); R.mix(st * .95, rgb('6b6040'))  # chin strap
 
 
 def paint_side(side, at, ao, regs):

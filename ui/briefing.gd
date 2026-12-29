@@ -1,46 +1,57 @@
 class_name Briefing
 extends Control
-## Goals and controls on one card. Opens when a match has loaded, and any time with F1. The fight waits while it is up.
+## The commander's table: map with arrows, goals as pictures, controls as keys. Opens when a match has loaded, and any time with F1. The fight waits.
 signal closed
-var _col: HBoxContainer
+var _body: HBoxContainer
 var _go: UiButton
-var _head: Label
+var _note: Label
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_STOP
 	var c := CenterContainer.new(); c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); add_child(c)
-	var g := GlassPanel.make(&"deep", 44, 34); g.custom_minimum_size = Vector2(1240, 0); c.add_child(g)
-	var v := VBoxContainer.new(); v.add_theme_constant_override(&"separation", 14); g.add_child(v)
-	_head = UiKit.title("Your orders", 44); v.add_child(_head)
-	_col = HBoxContainer.new(); _col.add_theme_constant_override(&"separation", 48); v.add_child(_col)
-	var gap := Control.new(); gap.custom_minimum_size.y = 6; v.add_child(gap)
+	var g := GlassPanel.make(&"deep", 36, 28); c.add_child(g)
+	var v := VBoxContainer.new(); v.add_theme_constant_override(&"separation", 16); g.add_child(v)
+	_body = HBoxContainer.new(); _body.add_theme_constant_override(&"separation", 34); v.add_child(_body)
 	var row := HBoxContainer.new(); v.add_child(row)
-	var note := UiKit.label("", 18, UiKit.DIM); note.name = "Note"; note.size_flags_horizontal = SIZE_EXPAND_FILL; note.size_flags_vertical = SIZE_SHRINK_CENTER; row.add_child(note)
-	_go = UiButton.make("To the front", func() -> void: closed.emit(), &"box"); _go.custom_minimum_size = Vector2(220, 52); row.add_child(_go)
+	_note = UiKit.label("", 18, UiKit.DIM); _note.size_flags_horizontal = SIZE_EXPAND_FILL; _note.size_flags_vertical = SIZE_SHRINK_CENTER; row.add_child(_note)
+	_go = UiButton.make("To the front", func() -> void: closed.emit(), &"box"); _go.custom_minimum_size = Vector2(240, 52); row.add_child(_go)
 	visibility_changed.connect(func() -> void: if visible: _fill(); _go.grab_focus(); UiKit.fade_in(self))
 	visible = false
 
-func _draw() -> void: draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.025, 0.015, 0.60))
+func _draw() -> void: draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.025, 0.015, 0.62))
 
 func _fill() -> void:
-	for c in _col.get_children(): _col.remove_child(c); c.queue_free()
-	var k := func(a: StringName) -> String: return UiKit.key(a)
-	var foe := "German" if Match.player_side == 0 else "American"
-	(find_child("Note", true, false) as Label).text = "Press %s to see this card again." % k.call(&"help")
-	var a := _column("Win the battle", 1.15)
-	for s in ["Take the flag in the %s base and hold it for 12 seconds, or kill their commander inside the HQ." % foe, "Hold the five points. Each one sends supply trucks home, and supply pays for men and buildings.",
-		"After 30 minutes, the side with more points wins.", "The base and your men run themselves. You set priorities, or drop into any soldier and fight.", "When you are in a soldier, your Lt. holds the line and asks you things by radio.", "Fog and night hide men on both sides. Firing or standing near a fire gives you away."]: _say(a, s)
-	var b := _column("From above")
-	for r in [["Drag or click", "Select soldiers"], ["Right click", "Move or attack"], [k.call(&"cmd_attack") + ", then click", "Attack move"], [k.call(&"cmd_hold") + " / " + k.call(&"cmd_auto"), "Hold / back to automatic"], ["Screen edge, wheel", "Move and zoom the view"], [k.call(&"drop_in"), "Take control of a soldier"]]: _key(b, r[0], r[1])
-	b.add_child(SectionHead.make("Both views", 34)); for r in [[k.call(&"hq_menu"), "Field HQ: lanes, men, upgrades"], [k.call(&"radio_yes") + " / " + k.call(&"radio_no"), "Answer the Lt. yes or no"], [k.call(&"pause"), "Pause and settings"]]: _key(b, r[0], r[1])
-	var d := _column("As a soldier")
-	for r in [[" ".join([k.call(&"move_forward"), k.call(&"move_left"), k.call(&"move_back"), k.call(&"move_right")]), "Move"], [k.call(&"sprint") + " / " + k.call(&"crouch"), "Sprint / crouch"], [k.call(&"jump"), "Jump or climb over"], [Settings.bind_text(&"ads"), "Aim"], [Settings.bind_text(&"fire"), "Fire"], [k.call(&"reload"), "Reload"], [k.call(&"primary") + " / " + k.call(&"sidearm"), "Rifle / pistol"], [k.call(&"skill_1") + " / " + k.call(&"skill_2"), "Class gear / class power"], [k.call(&"shoulder"), "Swap shoulder"], [k.call(&"drop_in"), "Back to command"]]: _key(d, r[0], r[1])
+	for c in _body.get_children(): _body.remove_child(c); c.queue_free()
+	var side := Match.player_side; var foe := 1 - side; var k := func(a: StringName) -> String: return UiKit.key(a)
+	_note.text = "Press %s to see this again." % k.call(&"help")
+	# left: the plan
+	var l := VBoxContainer.new(); l.add_theme_constant_override(&"separation", 12); _body.add_child(l); l.add_child(UiKit.title("Your orders", 42))
+	var frame := Control.new(); frame.custom_minimum_size = Vector2(500, 500); l.add_child(frame); frame.draw.connect(func() -> void: frame.draw_rect(Rect2(0, 0, 500, 500), Color("e2d6b4")))
+	var m := Minimap.new(); m.paper = true; m.position = Vector2(9, 9); m.size = Vector2(482, 482); m.mouse_filter = Control.MOUSE_FILTER_IGNORE; frame.add_child(m)
+	# middle: how to win
+	var w := VBoxContainer.new(); w.custom_minimum_size.x = 400; w.add_theme_constant_override(&"separation", 14); _body.add_child(w); w.add_child(SectionHead.make("Win the battle", 30))
+	_goal(w, &"flag", null, "Take their flag", "Hold it for 12 seconds"); _goal(w, &"", UiKit.portrait(foe, &"rifleman"), "Or kill their commander", "He hides in the HQ")
+	_goal(w, &"", UiKit.building(side, &"trucks"), "Hold the five points", "Trucks bring supply for men and buildings"); _goal(w, &"warning", null, "Shoot the red fuel tanks", "A few hits blow up an enemy truck")
+	_goal(w, &"control", null, "Drop into any soldier", "Your Lt. holds the line while you fight"); _goal(w, &"smoke", null, "Use fog, smoke and night", "They hide both sides. Firing gives you away")
+	# right: the keys
+	var r := VBoxContainer.new(); r.custom_minimum_size.x = 420; r.add_theme_constant_override(&"separation", 6); _body.add_child(r)
+	r.add_child(SectionHead.make("As commander", 30))
+	_keys(r, ["Drag"], "Select men"); _keys(r, ["RMB"], "Move or attack"); _keys(r, ["Wheel"], "Zoom"); _keys(r, [k.call(&"drop_in")], "Become that soldier"); _keys(r, [k.call(&"hq_menu")], "HQ: lanes, men, upgrades"); _keys(r, [k.call(&"radio_yes"), k.call(&"radio_no")], "Answer the Lt.")
+	r.add_child(SectionHead.make("As soldier", 38))
+	_keys(r, [k.call(&"move_forward"), k.call(&"move_left"), k.call(&"move_back"), k.call(&"move_right")], "Move"); _keys(r, [Settings.bind_text(&"ads"), Settings.bind_text(&"fire")], "Aim, fire"); _keys(r, [k.call(&"sprint"), k.call(&"crouch"), k.call(&"jump")], "Sprint, crouch, climb")
+	_keys(r, [k.call(&"reload"), k.call(&"primary"), k.call(&"sidearm")], "Reload, rifle, pistol"); _keys(r, [k.call(&"skill_1"), k.call(&"skill_2")], "Class gear, class power"); _keys(r, [k.call(&"drop_in")], "Back to command")
 
-func _column(title: String, ratio := 1.0) -> VBoxContainer:
-	var v := VBoxContainer.new(); v.size_flags_horizontal = SIZE_EXPAND_FILL; v.size_flags_stretch_ratio = ratio; v.add_theme_constant_override(&"separation", 7); v.add_child(SectionHead.make(title, 34)); _col.add_child(v)
-	return v
-func _say(p: Control, s: String) -> void:
-	var l := UiKit.label(s, 20); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x = 340; p.add_child(l)
-func _key(p: Control, key: String, what: String) -> void:
-	var h := HBoxContainer.new(); h.add_theme_constant_override(&"separation", 12); p.add_child(h)
-	var a := UiKit.label(key, 20, UiKit.BRASS, 600); a.custom_minimum_size.x = 142; h.add_child(a); h.add_child(UiKit.label(what, 20))
+func _goal(p: Control, icon: StringName, pic: Texture2D, head: String, sub: String) -> void:
+	var h := HBoxContainer.new(); h.add_theme_constant_override(&"separation", 16); p.add_child(h)
+	var b := Control.new(); b.custom_minimum_size = Vector2(76, 76); h.add_child(b)
+	b.draw.connect(func() -> void:
+		b.draw_rect(Rect2(0, 0, 76, 76), Color(.10, .105, .08)); UiKit.frame(b, Rect2(0, 0, 76, 76), UiKit.LINE_HI)
+		if pic: UiKit.picture_fit(b, pic, Rect2(4, 4, 68, 68), Color(1.1, 1.1, 1.05))
+		else: UiKit.draw_icon(b, icon, Vector2(38, 38), 46, UiKit.BRASS))
+	var v := VBoxContainer.new(); v.size_flags_vertical = SIZE_SHRINK_CENTER; v.add_theme_constant_override(&"separation", -4); h.add_child(v); v.add_child(UiKit.label(head, 24, UiKit.CREAM, 600)); v.add_child(UiKit.label(sub, 18, UiKit.DIM))
+
+func _keys(p: Control, keys: Array, what: String) -> void:
+	var h := HBoxContainer.new(); h.add_theme_constant_override(&"separation", 14); p.add_child(h)
+	var a := HBoxContainer.new(); a.custom_minimum_size = Vector2(178, 38); a.add_theme_constant_override(&"separation", 5); a.alignment = BoxContainer.ALIGNMENT_END; h.add_child(a)
+	for s: String in keys: a.add_child(KeyCap.make(s))
+	h.add_child(UiKit.label(what, 20))

@@ -222,6 +222,7 @@ func _look_at_enemy(e) -> bool:
 func _decide() -> void:
 	crouch = false; sprint = false; may_fire = false; pace = 1.0; dest = Vector3.INF
 	var order: Dictionary = soldier.order if soldier.order is Dictionary else {}
+	if order.has("until") and Ballistics.now() > float(order.until): soldier.order = {"kind": &"auto", "pos": Vector3.ZERO, "target": null}; order = soldier.order
 	var kind: StringName = order.get("kind", &"auto")
 	var fight := target_seen
 	if _grenade_near() or _retreat(): return
@@ -298,6 +299,7 @@ func _goal_pos(kind: StringName, order: Dictionary) -> Vector3:
 	match kind:
 		&"move", &"hold":
 			var o: Vector3 = order.get("pos", Vector3.ZERO)
+			if order.get("exact", false): return o
 			return _p if o == Vector3.ZERO else AiField.clear_of(o + Vector3(slot.x, 0, slot.y) * 3.0)
 		&"attack_move":
 			var tg = order.get("target", null)
@@ -309,13 +311,14 @@ func _goal_pos(kind: StringName, order: Dictionary) -> Vector3:
 func _advance(kind: StringName, order: Dictionary) -> void:
 	var gp := _goal_pos(kind, order)
 	if gp == Vector3.INF: return
-	if _far(gp, 2.2):
+	if _far(gp, .8 if order.get("exact", false) else 2.2):
 		dest = _route(gp); pace = 0.62 if slow and kind == &"auto" else 1.0
 		var free := _t - contact_t > 8.0 and not _enemy_close()
 		sprint = free and not slow and _far(gp, 25.0) and (hurry or not pushing)
 		return
 	# there: take cover facing the enemy side, get low, watch
 	if soldier.ammo < int(_wpn.mag) * 0.5: soldier.cmd.reload = true
+	if order.get("exact", false): crouch = int(_t / 9.0 + _seed) % 4 != 0; return
 	if cover == Vector3.INF and _t - cover_t > 12.0 and AiField.cover_left > 0: _find_cover(_p + face_dir * 45.0, 6.0, gp)
 	if cover != Vector3.INF and _far(cover, 0.9) and cover.distance_to(gp) < 8.0: dest = cover; return
 	crouch = int(_t / 7.0 + _seed) % 3 != 0

@@ -1,5 +1,5 @@
 # Boots and Brass
-WWII base commander and third-person shooter in one. Run the front from above, then drop into any soldier. Version 0.3.
+WWII base commander and third-person shooter in one. Run the front from above, then drop into any soldier. Version 0.4.
 
 ## Play
 Run `BootsAndBrass.exe` (Windows, nothing to install). Windows may warn that the publisher is unknown, because the file is not signed.
@@ -29,6 +29,15 @@ Run `BootsAndBrass.exe` (Windows, nothing to install). Windows may warn that the
 **F1** shows the goals and controls card at any time.
 
 Keys, sensitivity (hip, aim, scope, command), graphics from Potato to Ultra, gore and hit feedback are all in Settings. A gamepad works in soldier view.
+
+## New in 0.4
+- Start sequence: studio logo, comic cover, menu. Put a `poster.png` or `poster.jpg` next to the game file to use your own cover and loading screen.
+- New faces, stronger uniform contrast (light khaki against charcoal), rebuilt walking and running, thinner ink lines, quieter footsteps.
+- Paper map for soldiers with the commander's arrows and current order. New picture card with goals and keys (F1).
+- Fog moves over the field in banks with clear air between. Gun smoke hangs over long firefights and hides both sides.
+- Trucks carry red fuel tanks: a few hits blow them up.
+- A soldier you leave holds his spot for about 2 min 40 s. New soldiers arrive every 15 seconds.
+- Real night sky over Normandy, June 1944 (star data: d3-celestial, BSD licence). Resolution slider.
 
 ## New in 0.3
 - Full comic restyle: ink outlines, hard sun and long shadows, painted sky, olive Americans against slate-gray Germans, bright red blood, rolling orange fireballs that light the street.

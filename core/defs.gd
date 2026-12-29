@@ -56,7 +56,7 @@ const BASE_INCOME := 40.0   ## per minute
 const UNDERDOG := 10.0      ## extra supply per minute for every point the enemy holds more, so an early lead does not decide the match
 static func base_income(side: int) -> float:
 	return BASE_INCOME + UNDERDOG * maxf(0.0, Match.points_held(1 - side) - Match.points_held(side))
-const PRODUCE_TIME := 30.0
+const PRODUCE_TIME := 15.0
 ## Damage: head / body / limb against 100 hp. M1 Garand is the yardstick: 1 / 2 / 3 shots.
 const WEAPONS := {
 	&"m1_garand": {"name":"M1 Garand","model":"rifle","head":150.0,"body":50.0,"limb":34.0,"rpm":300.0,"auto":false,"mag":8,"reserve":80,"reload":2.1,"hip":1.8,"ads":0.12,"kick":1.5,"range":300.0,"zoom":48.0,"vel":853.0,"ads_time":0.2,"ping":true},

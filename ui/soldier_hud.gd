@@ -20,6 +20,10 @@ var _hp_alpha := 0.0           ## health bar fades away while you are unhurt
 var _names := 0.0              ## skill names show for a moment after you take a soldier
 var _feed: Array = []         ## [text, colour, time left], only if the setting is on
 var _grenade := Vector3.INF
+var _map: Minimap
+var _orders := ""
+var _orders_t := 0.0
+const MAP := 236.0
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -28,6 +32,7 @@ func _ready() -> void:
 	_vignette.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); _vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE; _vignette.modulate = Color(0, 0, 0, 0); add_child(_vignette)
 	reticle = Reticle.new(); reticle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); reticle.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(reticle)
 	_sights = _part(_draw_sights); _info = _part(_draw_info); _compass = _part(_draw_compass)
+	_map = Minimap.new(); _map.paper = true; _map.field = true; _map.mouse_filter = Control.MOUSE_FILTER_IGNORE; _map.size = Vector2(MAP, MAP); add_child(_map); move_child(_map, _info.get_index())
 	Events.soldier_hit.connect(_on_hit); Events.soldier_died.connect(_on_died)
 
 func _part(cb: Callable) -> Control:
@@ -81,8 +86,9 @@ func _process(dt: float) -> void:
 	else: _vignette.modulate.a = 0.0
 	reticle.off = ui_open; reticle.update(me, dt)
 	_sights.queue_redraw(); _compass.queue_redraw()
+	_map.position = Vector2(34, size.y - MAP - 76); _orders_t = maxf(0.0, _orders_t - dt)
 	_wait -= dt
-	if _wait <= 0.0: _wait = 0.05; _info.queue_redraw(); _find_grenade(me)
+	if _wait <= 0.0: _wait = 0.05; _call_orders(me); _info.queue_redraw(); _find_grenade(me)
 
 func _find_grenade(me: Object) -> void:
 	_grenade = Vector3.INF
@@ -116,16 +122,32 @@ func _draw_sights() -> void:
 		_sights.draw_circle(p, 19, Color(0.04, 0.045, 0.035, 0.78), true, -1, true); _sights.draw_arc(p, 19, 0, TAU, 40, Color(UiKit.BAD, pulse), 1.6, true)
 		UiKit.draw_icon(_sights, &"frag", p, 24); _sights.draw_polyline(PackedVector2Array([p + b * 25 + b.orthogonal() * 6, p + b * 31, p + b * 25 - b.orthogonal() * 6]), Color(UiKit.BAD, pulse), 2.0, true)
 
+## What the commander wants right now, in one line under the map.
+func _call_orders(me: Object) -> void:
+	if me == null: return
+	var st := UiKit.state(); var g := goal_point(me)
+	if st == null or g < 0: return
+	var lane: String = ["North road", "Center road", "South road"][me.lane]; var mine: bool = Minimap.point_owner(g) == me.side
+	var s := "%s: %s the %s" % [lane, "hold" if mine else ("push on" if st.stance > .7 else ("creep up to" if st.stance < .25 else "take")), Defs.POINTS[g].name]
+	if s != _orders: _orders = s; _orders_t = 6.0
+func _draw_map_frame(ci: Control) -> void:
+	var r := Rect2(_map.position, _map.size); var p := Color("e2d6b4"); var strip := Rect2(r.position.x - 7, r.end.y, r.size.x + 14, 34)
+	for q: Rect2 in [Rect2(r.position - Vector2(7, 7), Vector2(r.size.x + 14, 7)), Rect2(r.position.x - 7, r.position.y, 7, r.size.y), Rect2(r.end.x, r.position.y, 7, r.size.y), strip]: ci.draw_rect(q, p)
+	ci.draw_rect(r, Color(UiKit.INK, .75), false, 1.5); ci.draw_line(Vector2(r.get_center().x, r.position.y), Vector2(r.get_center().x, r.end.y), Color(.25, .2, .1, .16), 3.0); ci.draw_line(Vector2(r.position.x, r.get_center().y), Vector2(r.end.x, r.get_center().y), Color(.25, .2, .1, .16), 3.0)
+	var f := UiKit.serif(); var fs := 19; while fs > 12 and f.get_string_size(_orders, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > strip.size.x - 14: fs -= 1
+	var c := UiKit.INK.lerp(Color("8e1c12"), clampf(_orders_t, 0.0, 1.0) * (.75 + .25 * sin(Time.get_ticks_msec() * .008))); ci.draw_string(f, Vector2(strip.position.x, strip.position.y + 23), _orders, HORIZONTAL_ALIGNMENT_CENTER, strip.size.x, fs, c)
+
 func _draw_info() -> void:
 	var me := soldier()
 	if me == null: return
-	var ci := _info; var y := size.y - 32.0; var x := 40.0
+	var ci := _info; var y := size.y - 32.0; var x := MAP + 76.0
+	_draw_map_frame(ci)
 	UiKit.gradient(ci, Rect2(0, 0, size.x, 170), 0.40)
 	# health, bottom left: gone while you are unhurt
 	var f := clampf(_hp_shown / me.max_hp, 0, 1)
 	if _hp_alpha > 0.01:
 		var a := _hp_alpha; var col := UiKit.CREAM if f > 0.6 else (UiKit.BRASS if f > 0.3 else UiKit.BAD)
-		UiKit.shade(ci, Rect2(-120, y - 100, 480, 190), 0.5 * a)
+		UiKit.shade(ci, Rect2(x - 160, y - 100, 480, 190), 0.5 * a)
 		var w := UiKit.number(ci, str(ceili(me.hp)), x, y - 18, 24, Color(col, a), 0, 500, true); UiKit.caps(ci, "Health", x + w + 8, y - 16, Color(SOFT, a), 0, 16, true)
 		ci.draw_rect(Rect2(x - 1, y - 1, 202, 5), Color(0, 0, 0, 0.45 * a)); ci.draw_rect(Rect2(x, y, 200, 3), Color(UiKit.CREAM, 0.22 * a)); ci.draw_rect(Rect2(x, y, 200 * f, 3), Color(col, a))
 		ci.draw_rect(Rect2(x + 200 * Defs.REGEN_CAP, y - 4, UiKit.hair, 3), Color(UiKit.CREAM, 0.6 * a))

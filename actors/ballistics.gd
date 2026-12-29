@@ -55,7 +55,7 @@ static func fire(shooter: Soldier, from: Vector3, muzzle: Vector3, dir: Vector3)
 			var miss := c.distance_to(s.chest_pos())
 			if miss < 2.2: s.suppression = minf(1.0, s.suppression + (2.2 - miss) * 0.09 * (2.6 if shooter.power_on(&"suppress") else 1.0) * (1.4 if w.model == "lmg" else 1.0)); if s.is_player: Sfx.play(&"whiz", c)
 	var end := from + dir * stop
-	Fx.shot(shooter, muzzle, end)
+	Fx.shot(shooter, muzzle, end); Weather.add_powder(muzzle, {"lmg": .055, "smg": .035, "sniper": .13, "pistol": .04}.get(w.model, .085))
 	if victim:
 		var z: StringName = vh.zone
 		var dmg: float = w.head if z == &"head" else (w.body if z == &"torso" else w.limb)
@@ -70,7 +70,7 @@ static func fire(shooter: Soldier, from: Vector3, muzzle: Vector3, dir: Vector3)
 		Fx.impact(end, hit.normal, col)
 
 static func explode(pos: Vector3, radius: float, dmg: float, owner_soldier) -> void:
-	Fx.explosion(pos, radius)
+	Fx.explosion(pos, radius); for i in 5: Weather.add_powder(pos + Vector3(randf_range(-4, 4), 1.4, randf_range(-4, 4)), .45)
 	for s in Match.soldiers.duplicate():
 		if not is_instance_valid(s) or not s.alive: continue
 		var d: float = s.chest_pos().distance_to(pos)

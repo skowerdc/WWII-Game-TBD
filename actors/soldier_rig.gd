@@ -11,6 +11,7 @@ const NEXT := {"Hips":"Spine","Spine":"Chest","Chest":"Neck","Neck":"Head","Head
 const CUT := {&"head":["Head"], &"arm_l":["UpperArm.L"], &"arm_r":["UpperArm.R"], &"leg_l":["LowerLeg.L"], &"leg_r":["LowerLeg.R"]}
 var soldier: Soldier
 var posed := false
+var on_show := false             ## drawn without physics (portraits, tests)
 var skel: Skeleton3D
 var mesh: MeshInstance3D
 var gun: Node3D
@@ -42,7 +43,7 @@ func _ready() -> void:
 	_own_materials()
 	_load_gun()
 	soldier.switched.connect(_load_gun); _ready_done = true
-	soldier.landed.connect(func(): _land = 1.0; Sfx.play(&"step", soldier.global_position, 0.8, 5.0))
+	soldier.landed.connect(func(): _land = 1.0; Sfx.play(&"step", soldier.global_position, 0.8, 3.0))
 	_yaw = soldier.body_yaw
 	_pose(0.016); _apply()
 
@@ -169,18 +170,25 @@ func _pose(dt: float) -> void:
 	while left > 0.0:
 		var h := minf(left, .012); left -= h; _kick_v -= (_kick * 420.0 + _kick_v * 30.0) * h; _kick = clampf(_kick + _kick_v * h, -.05, .14)
 	_flinch = _flinch.lerp(Vector3.ZERO, 1.0 - exp(-9.0 * dt)); _throw = maxf(0, _throw - dt * 1.7); _land = maxf(0, _land - dt * 4.5); _bolt += dt; _breath += dt
-	var c := smoothstep(0, 1, s.crouch_amount); var ground := s.is_on_floor()
+	var c := smoothstep(0, 1, s.crouch_amount); var ground := s.is_on_floor() or on_show
 	# --- feet and hips
-	var stride := clampf(.62 + sp * .19, .6, 1.75) * lerpf(1.0, .72, c)
+	# One cycle is two steps. Each foot is planted for `duty` of it and moves back exactly as fast as the body goes forward, so nothing slides.
+	var cad := (.52 + 1.22 * (1.0 - exp(-sp / 3.5))) * lerpf(1.0, 1.18, c); var reach := clampf(.52 + sp * .16, .5, 1.12) * lerpf(1.0, .72, c)
+	var duty := clampf(reach * cad / maxf(sp, .1), .24, .66); reach = minf(reach, duty * sp / cad)
 	var before := fposmod(_phase, 1.0)
-	_phase += sp * dt / (stride * 1.15)
+	_phase += cad * dt * smoothstep(.05, .4, sp)
 	var after := fposmod(_phase, 1.0)
-	if ground and _move_w > .5 and ((before < .5) != (after < .5)): Sfx.play(&"step", global_position, 1.0, -6.0 if s.crouched else (3.0 if s.sprinting else 0.0))
+	if ground and _move_w > .5 and ((before < .5) != (after < .5)): Sfx.play(&"step", global_position, 1.0, (-9.0 if s.crouched else (2.0 if s.sprinting else 0.0)) - (4.0 if s.is_player else 0.0))
 	var dir := _vel / sp if sp > .05 else Vector3.FORWARD
-	var run_w := smoothstep(2.4, 5.2, sp)
-	var bob := absf(sin(_phase * TAU)) * lerpf(.018, .05, run_w) * _move_w
-	var hip_y := lerpf(.93, .56, c) - .045 * run_w * _move_w + bob - _land * .14 + (.0 if ground else .03)
-	var hips := Vector3(sin(_phase * TAU) * .018 * _move_w, hip_y, lerpf(0, .05, c)) + dir * .03 * run_w
+	var run_w := smoothstep(2.6, 4.6, sp)
+	# hips turn toward the way he walks; walking back they stay facing front
+	var way := atan2(-dir.x, -dir.z); if absf(way) > PI * .5: way = wrapf(way + PI, -PI, PI)
+	_hip_yaw = lerpf(_hip_yaw, clampf(way, -.85, .85) * _move_w, 1.0 - exp(-10.0 * dt)); var go := -1.0 if dir.z > .2 else 1.0
+	var cyc := _phase * TAU; var mid := cyc - duty * PI
+	var pelvis := Basis(Vector3.UP, _hip_yaw - cos(cyc) * lerpf(.10, .20, run_w) * _move_w * go)
+	var bob := cos(mid * 2.0) * lerpf(.016, -.034, run_w) * _move_w                 # walking he rises over the planted leg, running he sinks into it
+	var hip_y := lerpf(.93, .56, c) - lerpf(.022, .062, run_w) * _move_w * (1.0 - c * .6) + bob * (1.0 - c * .5) - _land * .14 + (.0 if ground else .03)
+	var hips := Vector3(0, hip_y, lerpf(0, .05, c)) + pelvis * Vector3(-cos(mid) * lerpf(.026, .012, run_w) * _move_w, 0, 0) + dir * .05 * run_w
 	hips += _flinch * .03
 	for side in [-1.0, 1.0]:
 		var n := ".L" if side < 0 else ".R"
@@ -188,30 +196,33 @@ func _pose(dt: float) -> void:
 		var kneel := Vector3(.13 * side, .09 if side < 0 else .1, -.3 if side < 0 else .3)
 		var still := stand.lerp(kneel, c)
 		var u := fposmod(_phase + (.5 if side > 0 else 0.0), 1.0)
-		var duty := lerpf(.6, .42, run_w); var step := Vector3(.09 * side, .09, 0)
-		if u < duty: step += dir * lerpf(stride * .5, -stride * .5, u / duty) * .92
+		var step := pelvis * Vector3(lerpf(.085, .055, run_w) * side, 0, 0); step.y = .09; var roll := 0.0    # roll above zero: toes down
+		if u < duty:
+			var q := u / duty; var off := smoothstep(.58, 1.0, q)
+			step += dir * reach * (.46 - q); roll = lerpf(lerpf(-.38, -.10, run_w) * (1.0 - smoothstep(0.0, .22, q)), lerpf(.55, .85, run_w), off)
+			step.y += sin(maxf(roll, 0.0)) * .13 + maxf(-roll, 0.0) * .05; step += dir * off * .05
 		else:
-			var w := (u - duty) / (1.0 - duty); var e := smoothstep(0, 1, w)
-			step += dir * lerpf(-stride * .5, stride * .5, e) * .92; step.y += sin(w * PI) * lerpf(.1, .24, run_w) + (1.0 - w) * run_w * .16
-		var ft := still.lerp(step, _move_w)
+			var w := (u - duty) / (1.0 - duty); var e := lerpf(w, smoothstep(0.0, 1.0, w), .75)
+			step += dir * (reach * lerpf(-.54, .46, e) + sin(w * PI) * lerpf(.02, .06, run_w) + (1.0 - w) * .05)
+			var kick := lerpf(.10, .44, run_w) + .12 * _sprint_w                                           # heel comes up behind, then the knee drives through
+			step.y += kick * pow(sin(pow(w, .72) * PI), 1.2) + .11 * (1.0 - smoothstep(0.0, .35, w)); roll = lerpf(lerpf(.65, 1.25, run_w), lerpf(-.38, -.10, run_w), smoothstep(.12, .95, w))
+		roll *= go
+		var ft := still.lerp(step, _move_w); roll *= _move_w
 		if not ground: ft = Vector3(.12 * side, .2 if side < 0 else .1, -.22 if side < 0 else .16)
-		var roll := .0
-		if _move_w > .3 and ground: roll = clampf((ft.dot(dir)) * -.9, -.5, .7) * _move_w
-		elif c > .5 and side > 0: roll = .9 * c
-		var ul := hips + Vector3(.1 * side, -.03, 0)
-		var knee_hint := Vector3(.12 * side, .1, -1).normalized()
-		var kn := _ik(ul, ft, .42, .41, knee_hint)
+		if _move_w < .4 and c > .5 and side > 0: roll = .9 * c
+		var ul := hips + pelvis * Vector3(.1 * side, -.03 - .012 * cos(mid) * side * _move_w, 0)
+		var kn := _ik(ul, ft, .42, .41, (pelvis * Vector3(.10 * side, .1, -1)).normalized())
 		p["UpperLeg" + n] = ul; p["LowerLeg" + n] = kn[0]; p["Foot" + n] = kn[1]
-		var toe := (Vector3(0, -.06, -.17)).rotated(Vector3.RIGHT, -roll)
-		p["Toe" + n] = kn[1] + toe
+		p["Toe" + n] = kn[1] + pelvis * Vector3(.03 * side * (1.0 - _move_w), -.06, -.17).rotated(Vector3.RIGHT, -roll)
 	# --- torso
 	var look: Vector3 = inv * s.aim_dir()
 	var pitch := asin(clampf(look.y, -.95, .95)); var twist := clampf(atan2(-look.x, -look.z), -1.1, 1.1)
-	var fwd_lean := lerpf(.05, .1, _aim_w) + .30 * _sprint_w - _lean.y * .8 + .16 * c - pitch * .28 * _aim_w + _land * .12
-	var tb := Basis(Vector3.UP, twist * .55 - .32 * _aim_w) * Basis(Vector3.RIGHT, -fwd_lean) * Basis(Vector3.BACK, -_lean.x + sin(_phase * TAU) * .03 * _move_w)
+	var fwd_lean := lerpf(.05, .1, _aim_w) + .26 * _sprint_w + .07 * run_w * _move_w - _lean.y * .8 + .16 * c - pitch * .28 * _aim_w + _land * .12
+	var swing := cos(cyc) * lerpf(.07, .15, run_w) * _move_w * go * (1.0 - .72 * _aim_w)      # shoulders turn against the hips
+	var tb := Basis(Vector3.UP, twist * .55 - .32 * _aim_w + swing + _hip_yaw * .25) * Basis(Vector3.RIGHT, -fwd_lean) * Basis(Vector3.BACK, -_lean.x + -cos(mid) * .025 * _move_w)
 	tb = Basis(Vector3(_flinch.z, 0, -_flinch.x) * .25 + Vector3(0, 1e-5, 0), 1.0) * tb if false else tb
 	var breathe := sin(_breath * 1.7) * .004
-	p.Hips = hips; p.Spine = hips + tb.slerp(Basis.IDENTITY, .6) * Vector3(0,.13,0); p.Chest = p.Spine + tb.slerp(Basis.IDENTITY, .2) * Vector3(0,.17,0)
+	p.Hips = hips; p.Spine = hips + tb.slerp(pelvis, .6) * Vector3(0,.13,0); p.Chest = p.Spine + tb.slerp(pelvis, .2) * Vector3(0,.17,0)
 	p.Neck = p.Chest + tb * Vector3(0,.25 + breathe,0) + _flinch * .05
 	var hb := Basis(Vector3.UP, twist * .9) * Basis(Vector3.RIGHT, pitch * .75 - .1 * _aim_w)
 	var ads := smoothstep(0, 1, s.ads_amount)
@@ -233,9 +244,9 @@ func _pose(dt: float) -> void:
 		sight_o = p.Neck + ab * Vector3(.118, local.y - _g_sight.y, -.105 - _g_butt)
 		hip_o = p.Neck + ab * Vector3(.165, -.19, -.11 - _g_butt)
 	var aim_x := Transform3D(ab, hip_o.lerp(sight_o, ads))
-	var sway := Vector3(sin(_phase * TAU) * .012, -absf(cos(_phase * TAU)) * .012, 0) * _move_w
+	var sway := Vector3(-cos(mid) * .010, bob * .35 / maxf(_move_w, .01), 0) * _move_w
 	var ready := Transform3D(tb * Basis.from_euler(Vector3(-.55, .75, .1)), p.Chest + tb * Vector3(.13, -.06, -.27))
-	var run_x := Transform3D(tb * Basis.from_euler(Vector3(.55 + sin(_phase * TAU) * .12, .85, .25)), p.Chest + tb * Vector3(.12, -.04 + bob, -.27))
+	var run_x := Transform3D(tb * Basis.from_euler(Vector3(.45 + sin(mid * 2.0) * .07, .92 + cos(cyc) * .16, .22)), p.Chest + tb * Vector3(.10 + cos(cyc) * .035, -.05 + bob * .5, -.27 - cos(cyc) * .04))
 	if _pistol:
 		ready = Transform3D(ab * Basis.from_euler(Vector3(-.7, .15, 0)), p.Chest + tb * Vector3(.1, .02, -.33)); run_x = Transform3D(tb * Basis.from_euler(Vector3(.9 + sin(_phase * TAU) * .2, .2, 0)), p.Chest + tb * Vector3(.2, .05, -.26 + sin(_phase * TAU) * .06))
 	var gx := ready.interpolate_with(aim_x, _aim_w).interpolate_with(run_x, _sprint_w)
@@ -284,8 +295,9 @@ func _pose(dt: float) -> void:
 		p["UpperArm" + n] = sh; p["LowerArm" + n] = el[0]; p["Hand" + n] = el[1]; p["Tip" + n] = el[1] + hd * .108
 	gun.transform = _gun_x
 	gun.visible = not cut.has("LowerArm.R")
-	_hints = {"t": tb * Vector3.FORWARD, "h": hb * Vector3.FORWARD}
-var _hints := {"t": Vector3.FORWARD, "h": Vector3.FORWARD}
+	_hints = {"p": pelvis * Vector3.FORWARD, "t": tb * Vector3.FORWARD, "h": hb * Vector3.FORWARD}
+var _hip_yaw := 0.0
+var _hints := {"p": Vector3.FORWARD, "t": Vector3.FORWARD, "h": Vector3.FORWARD}
 
 ## Two-bone reach. Returns [middle joint, end joint]; the end is pulled in if out of reach.
 static func _ik(a: Vector3, t: Vector3, l1: float, l2: float, hint: Vector3) -> Array:
@@ -305,11 +317,12 @@ func _apply() -> void:
 		if d.length_squared() < 1e-7: d = Vector3.UP * .01
 		var hint: Vector3 = _hints.t
 		if b == "Head" or b == "Neck": hint = _hints.h
+		elif b == "Hips": hint = _hints.p
 		elif b.begins_with("Foot"): hint = Vector3.UP
 		elif b.begins_with("UpperArm") or b.begins_with("LowerArm") or b.begins_with("Hand"):
 			var sd: String = b.right(2); hint = (p["LowerArm" + sd] - p["UpperArm" + sd].lerp(p["Hand" + sd], .5)); hint = -hint if hint.length_squared() > 1e-5 else Vector3.FORWARD
 		elif b.contains("Leg"):
-			var sd: String = b.right(2); hint = (p["LowerLeg" + sd] - p["UpperLeg" + sd].lerp(p["Foot" + sd], .5)); hint = hint if hint.length_squared() > 4e-4 else _hints.t
+			var sd: String = b.right(2); hint = (p["LowerLeg" + sd] - p["UpperLeg" + sd].lerp(p["Foot" + sd], .5)); hint = hint if hint.length_squared() > 4e-4 else _hints.p
 		var gt := Transform3D((_basis(d.normalized(), hint) * _frame[b]).orthonormalized(), a)
 		if cut.has(b): gt.basis = gt.basis.scaled(Vector3.ONE * .001)
 		gl[i] = gt

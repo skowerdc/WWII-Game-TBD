@@ -74,6 +74,8 @@ static func _times(x: float) -> String: return "%.2f" % x
 func _picture(p: Control) -> void:
 	_head(p, "Quality")
 	_slider(p, &"quality", "Graphics", 0, 4, 1, func(x: float) -> String: return Settings.QUALITY_NAME[int(x)])
+	_slider(p, &"resolution", "Resolution", 0.4, 1.5, 0.05, func(x: float) -> String:
+		var z: Vector2 = Vector2(DisplayServer.window_get_size()) * x * Atmosphere.SCALE[clampi(Settings.g(&"quality"), 0, 4)]; return "%d x %d" % [roundi(z.x), roundi(z.y)])
 	_slider(p, &"fov", "Field of view", 55, 95, 1, func(x: float) -> String: return "%d°" % int(x))
 	_switch(p, &"gore", "Gore")
 	_slider(p, &"ink", "Ink lines", 0.0, 1.4, 0.1, func(x: float) -> String: return "Off" if x < .05 else "%d%%" % roundi(x * 100))

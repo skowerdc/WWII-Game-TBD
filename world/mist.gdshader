@@ -15,14 +15,14 @@ void fragment() {
 	// ---- fog banks: only the slab near the ground holds fog
 	float od = 0.0;
 	if (bank > 0.002) {
-		float top = 16.0, t0 = 0.0, t1 = min(len, 420.0);
+		float top = 22.0, t0 = 0.0, t1 = min(len, 420.0);
 		if (abs(ray.y) > 0.001) { float ta = (top - cam.y) / ray.y; if (ray.y < 0.0) t0 = max(t0, ta); else t1 = min(t1, cam.y < top ? max(ta, 0.0) : 0.0); }
 		if (t1 > t0) {
-			int N = level < 1 ? 4 : level < 3 ? 6 : 10; float j = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))); float prev = 0.0;
+			int N = level < 1 ? 6 : level < 3 ? 9 : 16; float j = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))); float prev = 0.0;
 			for (int i = 0; i < N; i++) {   // steps grow with distance
 				float f1 = (float(i) + 1.0) / float(N); f1 *= f1; float s = t0 + (t1 - t0) * mix(prev, f1, j); vec3 p = cam + ray * s;
-				float k = smoothstep(0.40, 0.68, texture(banks, (p.xz + drift) / tile).r); if (level > 2) k *= 0.72 + 0.56 * texture(noise, p.xz * 0.035 + drift * 0.02 + p.y * 0.05).b;
-				od += k * exp(-max(p.y - 2.5, 0.0) / 6.0) * (f1 - prev) * (t1 - t0); prev = f1;
+				float k = smoothstep(0.52, 0.64, texture(banks, (p.xz + drift) / tile).r + (level > 1 ? (texture(noise, p.xz * 0.012 + drift * 0.010 + p.y * 0.03).b - 0.5) * 0.10 : 0.0));
+				od += k * exp(-max(p.y - 7.0, 0.0) / 5.0) * (f1 - prev) * (t1 - t0); prev = f1;
 			}
 			od *= bank;
 		}

@@ -114,10 +114,11 @@ func _ready() -> void:
 
 func _exit_tree() -> void: Match.soldiers.erase(self)
 
+const STAY := 160.0      ## seconds a man keeps the place you left him in
 func set_player(on: bool) -> void:
 	is_player = on
 	cmd = Cmd.new(); cmd.aim = aim_point
-	if not on: order = {"kind": &"auto", "pos": Vector3.ZERO, "target": null}
+	if not on: order = {"kind": &"hold", "pos": global_position, "target": null, "exact": true, "until": Ballistics.now() + STAY}
 
 func eye_height() -> float: return lerpf(1.62, 1.08, crouch_amount)
 func eye_pos() -> Vector3: return global_position + Vector3.UP * eye_height()

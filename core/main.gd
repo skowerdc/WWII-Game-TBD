@@ -20,6 +20,7 @@ func _ready() -> void:
 	Events.released.connect(_on_released)
 	Events.match_over.connect(func(_w, _r): _to_command(true))
 	if "--auto" in OS.get_cmdline_user_args(): start.call_deferred(0, 1); return
+	if get_tree().current_scene == self: var intro := Intro.new(); add_child(intro); intro.done.connect(show_menu); return
 	show_menu()
 func show_menu() -> void:
 	mode = &"menu"; Events.view_changed.emit(mode); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -62,9 +63,8 @@ func stop_match() -> void:
 func _say(t: String) -> void:
 	if t == "": if is_instance_valid(_loading): _loading.get_parent().queue_free(); return
 	var l := CanvasLayer.new(); l.layer = 100; add_child(l)
-	var b := ColorRect.new(); b.color = Color("14170f"); b.set_anchors_preset(Control.PRESET_FULL_RECT); l.add_child(b)
-	_loading = Label.new(); _loading.text = t; _loading.add_theme_font_size_override(&"font_size", 44); _loading.set_anchors_preset(Control.PRESET_FULL_RECT); _loading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _loading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.add_child(_loading)
-	_loading.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var b := TextureRect.new(); Intro.picture(b, Intro.poster()); l.add_child(b)
+	_loading = Label.new(); _loading.text = t; _loading.add_theme_font_size_override(&"font_size", 34); _loading.add_theme_font_override(&"font", UiKit.font(600)); _loading.add_theme_color_override(&"font_color", Color("f3e6bf")); _loading.add_theme_constant_override(&"outline_size", 12); _loading.add_theme_color_override(&"font_outline_color", Color("150c0a")); _loading.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; _loading.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM; l.add_child(_loading); _loading.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 36)
 
 func _on_possessed(s: Soldier) -> void:
 	if pc == null: return
