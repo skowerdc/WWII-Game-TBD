@@ -9,7 +9,7 @@ func shot(n: String) -> void:
 	RenderingServer.render_loop_enabled = false
 func wait(s: float) -> void: for i in int(s * 60): await get_tree().physics_frame
 func _ready() -> void:
-	DirAccess.make_dir_recursive_absolute(out); Settings.v[&"fullscreen"] = false; Settings.v[&"quality"] = 2
+	DirAccess.make_dir_recursive_absolute(out); Settings.v[&"fullscreen"] = false; Settings.v[&"quality"] = 3
 	var m = load("res://core/main.tscn").instantiate(); add_child(m)
 	await get_tree().process_frame; await shot("menu")
 	RenderingServer.render_loop_enabled = true

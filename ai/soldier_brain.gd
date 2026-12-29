@@ -172,6 +172,7 @@ func _perceive() -> void:
 		var loud: bool = e.cmd.fire
 		var known: bool = e == target or _t - float(AiField.spotted.get(e.get_instance_id(), -99.0)) < 4.0
 		var r := range_ * (1.4 if loud else 1.0) * (0.6 if e.crouched and not loud else 1.0) * (1.15 if known else 1.0)
+		if not loud: r *= Weather.night_reach(ps[i])
 		if not known and not loud and look.dot(_flat(ps[i] - _p)) < 0.35: r = 13.0
 		if d > r: continue
 		cands.append([d - (14.0 if e == target else 0.0) - (8.0 if e.is_player and loud else 0.0), e, d])
@@ -208,7 +209,7 @@ func _perceive() -> void:
 func _look_at_enemy(e) -> bool:
 	var ep: Vector3 = e.global_position; var chest := ep + Vector3.UP * _aim_height(e)
 	var head := chest + Vector3.UP * 0.4
-	if Ballistics.in_smoke(_eye, chest) and _p.distance_to(ep) > 6.0: return false
+	if _p.distance_to(ep) > 6.0 and (Ballistics.in_smoke(_eye, chest) or Weather.hides(_eye, chest, e is Soldier and e.cmd.fire)): return false
 	var hi := _p + Vector3.UP * STAND_EYE; var lo := _p + Vector3.UP * CROUCH_EYE
 	head_only = false
 	var see := not _hidden(hi, chest, e)

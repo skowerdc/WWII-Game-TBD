@@ -58,3 +58,18 @@ k=SR//2;w[:k]=w[:k]*np.linspace(0,1,k)+w[-k:]*np.linspace(1,0,k);save('ambience'
 t=T(4);e=np.zeros(len(t));ph=np.cumsum(np.full(len(t),46.))/SR;e=(np.abs(2*(ph%1)-1)**5)*1.0+.5*(np.abs(2*((ph*1.5)%1)-1)**4);save('engine',f(e-e.mean(),30,900)+.15*f(nz(len(t)),200,900)*(ph%1),.5)
 gun('shot_pistol',1.1,.95,.95,.03,.2,8500)
 clicks('draw',[(.02,700,.5,.03),(.12,1700,.8,.012),(.2,2300,.5,.008)],.35,.32)
+
+# weather
+def loop(n,w,g):
+    k=SR//2;w[:k]=w[:k]*np.linspace(0,1,k)+w[-k:]*np.linspace(1,0,k);save(n,w[:-k],g)
+t=T(6);n=len(t);w=.5*f(nz(n),900,7000)+.35*f(nz(n),200,900)
+for a in r.randint(0,n-400,2600): w[a:a+160]+=f(nz(160),1800,9000,1)*np.exp(-np.arange(160)/28)*r.uniform(.2,1.1)
+loop('rain',w,.45)
+t=T(8);n=len(t);g=.45+.3*np.sin(2*np.pi*t/8*2)+.25*np.sin(2*np.pi*t/8*5+1);loop('wind',f(nz(n),90,420)*g+.3*f(nz(n),500,1100)*g**3,.45)
+for i in range(2):
+    t=T(5.5);n=len(t);x=f(nz(n),25,180)*env(t,.08+.3*i,1.3)*2.4+f(nz(n),180,900)*env(t,.02,.35)*(1.2-i*.7)
+    for a in r.uniform(.2,2.6,7): x+=f(nz(n),25,140)*env(np.maximum(t-a,0),.1,.5)*(t>a)*r.uniform(.4,1.2)
+    save(f'thunder{i}',rev(x,1.8,.35,700),.95)
+t=T(4);n=len(t);w=f(nz(n),60,300)*.7
+for a in r.randint(0,n-900,130): w[a:a+500]+=f(nz(500),900,6500,1)*np.exp(-np.arange(500)/r.uniform(20,110))*r.uniform(.3,1.5)
+loop('fire_loop',w,.5)

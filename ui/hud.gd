@@ -19,6 +19,8 @@ var _alert: Label
 var _alert_left := 0.0
 var _hint: Label
 var _hint_left := 0.0
+var _top := TextureRect.new()  ## soft dark band that keeps the top text readable over a bright sky
+var _air: Label                ## clock and weather
 var _fps: Label
 var _fps_wait := 0.0
 var _blocking := false
@@ -29,6 +31,8 @@ func _ready() -> void:
 	UiKit.setup_settings()
 	root = Control.new(); root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.theme = UiKit.theme()
 	root.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS; add_child(root)
+	var tg := GradientTexture2D.new(); tg.width = 4; tg.height = 64; tg.fill_from = Vector2(0, 0); tg.fill_to = Vector2(0, 1); tg.gradient = Gradient.new(); tg.gradient.set_color(0, Color(.02, .02, .015, .62)); tg.gradient.set_color(1, Color(.02, .02, .015, 0))
+	_top.texture = tg; _top.stretch_mode = TextureRect.STRETCH_SCALE; _top.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; _top.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(_top)
 	soldier_hud = SoldierHud.new(); root.add_child(soldier_hud)
 	sidebar = Sidebar.new(); root.add_child(sidebar)
 	points = PointBar.new(); root.add_child(points)
@@ -39,6 +43,7 @@ func _ready() -> void:
 	end = EndScreen.new(); root.add_child(end)
 	pause = PauseMenu.new(); root.add_child(pause)
 	_fps = UiKit.label("", 16, UiKit.DIM); _fps.position = Vector2(8, 4); root.add_child(_fps)
+	_air = _line(17, UiKit.DIM); _air.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	pause.resumed.connect(set_paused.bind(false)); pause.menu_pressed.connect(_to_menu)
 	end.menu_pressed.connect(_to_menu); end.again_pressed.connect(func() -> void: end.visible = false; _update_block(); restart.emit())
 	root.move_child(radio, hq.get_index())
@@ -64,6 +69,8 @@ func _layout() -> void:
 	UiKit.fit(root); points.position = Vector2((w - points.size.x) * 0.5, 8)
 	radio.position = Vector2(24, 24)
 	units.position = Vector2(24, s.y - units.size.y - 24)
+	_top.position = Vector2.ZERO; _top.size = Vector2(s.x, 170)
+	_air.position = points.position + Vector2(points.size.x + 18, 14)
 	_alert.position = Vector2(w * 0.5 - 350, 72 if cmd else 152); _alert.size = Vector2(700, 32)
 	_hint.position = Vector2(w * 0.5 - 350, s.y - 176); _hint.size = Vector2(700, 32)
 
@@ -125,5 +132,6 @@ func _unhandled_input(e: InputEvent) -> void:
 func _process(dt: float) -> void:
 	if _alert_left > 0.0: _alert_left -= dt; _alert.modulate.a = clampf(_alert_left * 2.0, 0, 1); _alert.visible = _alert_left > 0.0
 	if _hint_left > 0.0: _hint_left -= dt; _hint.modulate.a = clampf(_hint_left * 4.0, 0, 1); _hint.visible = _hint_left > 0.0
+	_air.visible = points.visible and Match.running and not hq.is_open; _top.visible = mode == &"soldier"; _air.text = "%s   %s" % [Weather.clock(), Weather.label()]
 	_fps_wait -= dt
 	if _fps_wait <= 0.0: _fps_wait = 0.5; _fps.visible = Settings.g(&"show_fps"); _fps.text = "%d fps" % Engine.get_frames_per_second()

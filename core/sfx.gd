@@ -10,6 +10,7 @@ var _ui: AudioStreamPlayer
 var _amb: AudioStreamPlayer
 var _last := {}
 var quiet := false
+var _loops := {}
 func _ready() -> void:
 	quiet = DisplayServer.get_name() == "headless"
 	if quiet: return
@@ -22,6 +23,7 @@ func _ready() -> void:
 		add_child(p); _pool.append(p)
 	_ui = AudioStreamPlayer.new(); _ui.max_polyphony = 4; add_child(_ui)
 	_amb = AudioStreamPlayer.new(); add_child(_amb)
+	for n in [&"rain", &"wind"]: _loops[n] = AudioStreamPlayer.new(); add_child(_loops[n]); _loops[n].stream = _looped(n); _loops[n].volume_db = -80.0
 	Settings.changed.connect(func(k): if k == &"vol_sfx": _amb.volume_db = linear_to_db(maxf(Settings.g(&"vol_sfx"), 0.001)) - 16.0)
 func _pick(n: StringName) -> AudioStream:
 	if VARIANTS.has(n): n = StringName(str(n) + str(randi() % int(VARIANTS[n])))
@@ -44,8 +46,26 @@ func play(n: StringName, pos: Vector3, pitch := 1.0, gain := 0.0) -> void:
 func ui(n: StringName) -> void:
 	if quiet or not _lib.has(n): return
 	_ui.stream = _lib[n]; _ui.volume_db = linear_to_db(maxf(Settings.g(&"vol_ui"), 0.001)) - 4.0; _ui.play()
+func _looped(n: StringName) -> AudioStreamWAV:
+	if not _lib.has(n): return null
+	var s: AudioStreamWAV = _lib[n].duplicate(); s.loop_mode = AudioStreamWAV.LOOP_FORWARD; s.loop_end = s.data.size() / 2
+	return s
+## Rain and wind loops, 0..1 and 0..2. Called every frame by Atmosphere.
+func weather(rain: float, wind: float) -> void:
+	if quiet: return
+	for a in [[&"rain", rain * .55], [&"wind", maxf(0.0, wind - .3) * .26]]:
+		var p: AudioStreamPlayer = _loops[a[0]]; var v: float = a[1] * float(Settings.g(&"vol_sfx"))
+		if v < .01 or not Match.running: p.stop(); continue
+		p.volume_db = linear_to_db(v); if not p.playing: p.play()
+func thunder() -> void:
+	if quiet or not Match.running: return
+	var p := AudioStreamPlayer.new(); p.stream = _lib.get(&"thunder%d" % (randi() % 2)); p.pitch_scale = randf_range(.85, 1.1); p.volume_db = linear_to_db(maxf(Settings.g(&"vol_sfx"), .001)) - randf_range(3.0, 10.0); add_child(p); p.finished.connect(p.queue_free); p.play()
+func fire(parent: Node3D, at: Vector3) -> void:
+	if quiet or not _lib.has(&"fire_loop"): return
+	var p := AudioStreamPlayer3D.new(); p.stream = _looped(&"fire_loop"); p.unit_size = 3.0; p.max_distance = 32.0; p.volume_db = -5.0 + linear_to_db(maxf(Settings.g(&"vol_sfx"), .001)); parent.add_child(p); p.position = at; p.play(randf() * 2.0)
 func ambience(on: bool) -> void:
 	if quiet or not _lib.has(&"ambience"): return
+	if not on: for n in _loops: _loops[n].stop()
 	if not on: _amb.stop(); return
 	var s: AudioStreamWAV = _lib[&"ambience"].duplicate(); s.loop_mode = AudioStreamWAV.LOOP_FORWARD; s.loop_end = s.data.size() / 2
 	_amb.stream = s; _amb.volume_db = linear_to_db(maxf(Settings.g(&"vol_sfx"), 0.001)) - 16.0; _amb.play()

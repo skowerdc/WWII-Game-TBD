@@ -1,6 +1,7 @@
 shader_type spatial;
 // One shared 16 m tile of tufts; height and density come from maps, so all tiles use the same MultiMesh.
 render_mode cull_disabled, specular_disabled, shadows_disabled;
+stencil_mode write, 1;   // the ink pass skips grass
 uniform sampler2D blades : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D splat : filter_linear, repeat_disable;
 uniform sampler2D heights : filter_linear, repeat_disable;

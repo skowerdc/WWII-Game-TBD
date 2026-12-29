@@ -6,6 +6,7 @@ uniform sampler2DArray nrm : filter_linear_mipmap, repeat_enable;
 uniform sampler2D splat0 : filter_linear, repeat_disable;
 uniform sampler2D splat1 : filter_linear, repeat_disable;
 uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
+global uniform float wet;
 uniform int detail = 2;       // 0: no normal maps
 varying vec3 wp;
 varying vec3 wn;
@@ -48,8 +49,9 @@ void fragment() {
 	float verge = smoothstep(2.35, 2.6, rd) * smoothstep(3.5, 2.7, rd) * (1.0 - s1.r);
 	float a = mix(1.0, 0.74, rut) * (1.0 + 0.16 * lip) * (1.0 - 0.30 * verge);
 	col.rgb *= a * mix(0.93, 1.07, n1.g);
-	ALBEDO = col.rgb;
-	ROUGHNESS = mix(nr.r, 0.75, rut * 0.5); SPECULAR = 0.3;
+	float pud = wet * smoothstep(0.50, 0.74, n2.b * 0.6 + n1.g * 0.4 + rut * 0.18 + s0.g * 0.12) * smoothstep(0.97, 0.995, wn.y) * (1.0 - s1.g);
+	ALBEDO = col.rgb * mix(1.0, 0.62, wet) * mix(1.0, 0.62, pud);
+	ROUGHNESS = mix(mix(nr.r, 0.75, rut * 0.5), mix(0.42, 0.05, pud), wet); SPECULAR = mix(0.3, 0.5, wet); nr.ag = mix(nr.ag, vec2(0.5), pud);
 	vec3 N = normalize(wn);
 	if (detail > 0) { vec2 t = (nr.ag * 2.0 - 1.0); N = normalize(N + vec3(t.x, 0.0, -t.y) * 0.9); }
 	NORMAL = normalize((VIEW_MATRIX * vec4(N, 0.0)).xyz);

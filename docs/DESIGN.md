@@ -14,7 +14,8 @@ WWII, western front (generic Normandy). RTS base plus third-person shooter: drop
 - Tab toggles the field HQ (sliders). The fight goes on.
 - Lt. Commander: in third person he defends and holds the line per the sliders, and radios yes/no questions. He never launches attacks or spends by himself beyond the player's sliders.
 - Win: capture the enemy base flag, or kill the enemy commander, who stays in his base HQ. 30 minute cap, then most points held.
-- Look: simple geometry, realistic textures, muted poster-like palette (deep teal shadows, olive, khaki, cream; blood red is the strongest colour), grim smoky light. References in docs/art. No swastikas or SS marks; use plain crosses (Balkenkreuz) or none.
+- Look (0.3, owner picked styles 1 "Burnt Brush" and 4 "Last Light"): realistic forms and light, comic ink on top. Hard contrast between sun and shade. Uniform contrast is warm olive/khaki against cool slate, never red against green. Blood is the only pure red, fire is saturated orange. References in docs/art/comic/realistic. No swastikas or SS marks; use plain crosses (Balkenkreuz) or none.
+- Weather and light: `world/weather.gd` is the simulation (clock, weather, fog density, sight), `world/atmosphere.gd` draws it. The fog shader (`mist.gdshader`) and `Weather.density()` must keep the same numbers. AI, spotting and `Ballistics.clear_line()` all ask `Weather`. A day lasts one match.
 - Texture feel (added later by the owner): take inspiration from Red Alert 2: crisp, clean, strongly readable surfaces with clear light and dark edges, warm sunny grass and stone, confident team colour accents on units, vehicles and buildings. Real materials, never noisy or muddy. Inspiration only: no copied art.
 - Graphics slider: one 5-step quality value, Settings.g(&"quality").
 ## Contract

@@ -17,7 +17,7 @@ func _ready() -> void:
 	for s in Match.soldiers: if s.rig: s.rig.visible = true
 	Match.player_soldier = Match.soldiers[0]; m.command.set_active(false); m.command.visible = false; Events.view_changed.emit(&"soldier")
 	for i in 4: await get_tree().process_frame
-	c.make_current(); Fx.burst(&"boom_dirt", Vector3(4, map.height_at(4, -6), -6)); Fx.burst(&"boom_smoke", Vector3(4, 1.5, -6)); Fx.burst(&"fire", Vector3(4, .6, -6))
+	c.make_current(); Weather.hour = 19.4; Weather.kind = &"haze"; Weather.now = Weather.KINDS[&"haze"].duplicate(); Weather._light(); Match.running = false; Fx.explosion(Vector3(4, map.height_at(4, -6), -6), 8.0)
 	RenderingServer.render_loop_enabled = true
-	for i in 26: await get_tree().process_frame
+	for i in 22: await get_tree().process_frame
 	get_tree().root.get_texture().get_image().save_jpg("/tmp/hero.jpg", .93); get_tree().quit()

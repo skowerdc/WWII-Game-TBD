@@ -51,6 +51,9 @@ func start(side: int, difficulty: int) -> void:
 		if Match.sides[s].is_ai or "--auto" in OS.get_cmdline_user_args(): EnemyCommander.attach(d)
 	Match.running = true; Events.match_started.emit(); Sfx.ambience(true)
 	_to_command(true); command.focus_on(Defs.BASE_POS[side] * .97, true)
+	var air = map.atmosphere; air.warm(true); var cc: Transform3D = command.camera_transform(); Fx.warm(cc.origin - cc.basis.z * 20.0)
+	for i in 4: await get_tree().process_frame
+	air.warm(false); Fx.clear()
 	_say("")
 func stop_match() -> void:
 	Match.running = false; Sfx.ambience(false); Fx.clear(); get_tree().paused = false
@@ -105,10 +108,10 @@ func _physics_process(dt: float) -> void:
 	var mine := Match.living(Match.player_side); var t := Ballistics.now()
 	for s in Match.soldiers:
 		if s.side == Match.player_side: s.spotted = true; continue
-		var id: int = s.get_instance_id(); var reach := 78.0 * (1.3 if Match.has_upgrade(Match.player_side, &"optics") else 1.0) * (.7 if s.crouched else 1.0)
+		var id: int = s.get_instance_id(); var reach := 78.0 * (1.3 if Match.has_upgrade(Match.player_side, &"optics") else 1.0) * (.7 if s.crouched else 1.0) * Weather.night_reach(s.global_position)
 		for f in mine:
 			var d: float = f.global_position.distance_to(s.global_position)
-			if (s.since_shot < 1.5 and d < 130.0) or (d < reach and (d < 12.0 or f.can_see(s.chest_pos()))): _spot_until[id] = t + 2.5; break
+			if (s.since_shot < 1.5 and d < 130.0 and not Weather.hides(f.eye_pos(), s.chest_pos(), true)) or (d < reach and (d < 12.0 or f.can_see(s.chest_pos()))): _spot_until[id] = t + 2.5; break
 		s.spotted = _spot_until.get(id, 0.0) > t
 		if s.rig: s.rig.visible = s.spotted or mode != &"command" or "--auto" in OS.get_cmdline_user_args()
 func _process(dt: float) -> void:

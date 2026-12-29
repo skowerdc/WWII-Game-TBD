@@ -18,7 +18,7 @@ static func in_smoke(a: Vector3, b: Vector3) -> bool:
 		if c.distance_to(s.pos) < s.r * 0.8: return true
 	return false
 static func clear_line(a: Vector3, b: Vector3) -> bool:
-	return ray(a, b, Defs.L_WORLD).is_empty() and not in_smoke(a, b)
+	return not Weather.hides(a, b) and ray(a, b, Defs.L_WORLD).is_empty() and not in_smoke(a, b)
 
 ## Nearest zone of one soldier crossed by the ray: {t, zone, pos} or empty.
 static func hit_soldier(s: Soldier, from: Vector3, dir: Vector3, reach: float) -> Dictionary:

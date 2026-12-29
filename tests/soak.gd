@@ -13,6 +13,7 @@ func _ready() -> void:
 	Events.match_over.connect(func(w, r): print("OVER winner ", w, " ", r))
 	while Match.running and t < 60 * 60 * 26:
 		var t0 := Time.get_ticks_usec(); await get_tree().physics_frame; t += 1
+		if t > 600 and Time.get_ticks_usec() - t0 > 60000: print("HITCH %.0f ms at %.1f s %s" % [(Time.get_ticks_usec() - t0) / 1000.0, t / 60.0, Weather.kind])
 		if t > 600: worst = maxf(worst, (Time.get_ticks_usec() - t0) / 1000.0)
 		var me = Match.player_soldier
 		if me == null and t % 300 == 0:
