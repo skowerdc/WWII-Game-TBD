@@ -15,7 +15,7 @@ const ACTIONS := {  ## action: [label, default]. "m1" style = mouse button
 	&"fire": ["Fire", "m1"], &"ads": ["Aim down sights", "m2"], &"reload": ["Reload", KEY_R], &"shoulder": ["Swap shoulder", KEY_Q],
 	&"primary": ["Main weapon", KEY_1], &"sidearm": ["Pistol", KEY_2], &"next_weapon": ["Switch weapon", "m4"],
 	&"skill_1": ["Skill 1", KEY_3], &"skill_2": ["Skill 2", KEY_4], &"hq_menu": ["HQ radio menu", KEY_TAB], &"drop_in": ["Take control / back to command", KEY_F],
-	&"radio_yes": ["Radio: yes", KEY_Y], &"radio_no": ["Radio: no", KEY_N], &"pause": ["Pause", KEY_ESCAPE],
+	&"radio_yes": ["Radio: yes", KEY_Y], &"radio_no": ["Radio: no", KEY_N], &"pause": ["Pause", KEY_ESCAPE], &"help": ["Goals and controls", KEY_F1],
 	&"cmd_attack": ["Command: attack move", KEY_A], &"cmd_hold": ["Command: hold", KEY_H], &"cmd_auto": ["Command: back to automatic", KEY_G], &"cmd_base": ["Command: go to base", KEY_SPACE],
 }
 ## Gamepad layout (Steam Deck). Buttons by JoyButton, axes as [JoyAxis, sign].

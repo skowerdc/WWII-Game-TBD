@@ -26,6 +26,8 @@ Run `BootsAndBrass.exe` (Windows, nothing to install). Windows may warn that the
 | Y / N | Answer the Lt. on the radio |
 | **F** | Back to command view |
 
+**F1** shows the goals and controls card at any time.
+
 Keys, sensitivity (hip, aim, scope, command), graphics from Potato to Ultra, gore and hit feedback are all in Settings. A gamepad works in soldier view.
 
 ## New in 0.3
@@ -33,6 +35,7 @@ Keys, sensitivity (hip, aim, scope, command), graphics from Potato to Ultra, gor
 - Day and night: a match starts in evening sun and runs through dusk, night, dawn and day.
 - Weather changes on its own: clear, haze, overcast, dense fog, rain, storm with lightning.
 - Fog and darkness really hide men, for both sides alike. Firing, or standing near a burning wreck, gives you away.
+- A card with goals and controls opens when a match loads. F1 brings it back.
 - New settings: ink lines, time of day, weather.
 
 ## New in 0.2

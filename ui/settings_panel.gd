@@ -4,7 +4,7 @@ extends Control
 signal closed
 const PAGES := ["Picture", "Aiming", "Keys", "Sound and feedback"]
 const PAGE_SIZE := Vector2(1184, 784)
-const SHARED: Array[StringName] = [&"move_forward", &"move_back", &"move_left", &"move_right", &"hq_menu", &"drop_in", &"radio_yes", &"radio_no", &"pause"]
+const SHARED: Array[StringName] = [&"move_forward", &"move_back", &"move_left", &"move_right", &"hq_menu", &"drop_in", &"radio_yes", &"radio_no", &"pause", &"help"]
 var _panel: Control
 var _pages: Array[Control] = []
 var _tabs: Array[UiButton] = []

@@ -24,7 +24,7 @@ func _ready() -> void:
 func show_menu() -> void:
 	mode = &"menu"; Events.view_changed.emit(mode); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	menu = (load("res://ui/main_menu.tscn") as PackedScene).instantiate()
-	menu.connect(&"start", start); add_child(menu)
+	menu.connect(&"start", func(side: int, difficulty: int) -> void: await start(side, difficulty); hud.show_brief(true)); add_child(menu)
 func start(side: int, difficulty: int) -> void:
 	_say("Loading the front...")
 	await get_tree().process_frame; await get_tree().process_frame

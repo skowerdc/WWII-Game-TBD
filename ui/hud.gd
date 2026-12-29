@@ -19,6 +19,7 @@ var _alert: Label
 var _alert_left := 0.0
 var _hint: Label
 var _hint_left := 0.0
+var brief: Briefing
 var _top := TextureRect.new()  ## soft dark band that keeps the top text readable over a bright sky
 var _air: Label                ## clock and weather
 var _fps: Label
@@ -42,6 +43,7 @@ func _ready() -> void:
 	hq = HqMenu.new(); hq.radio = radio; root.add_child(hq); hq.opened.connect(func(_on: bool) -> void: _update_block())
 	end = EndScreen.new(); root.add_child(end)
 	pause = PauseMenu.new(); root.add_child(pause)
+	brief = Briefing.new(); root.add_child(brief); brief.closed.connect(show_brief.bind(false))
 	_fps = UiKit.label("", 16, UiKit.DIM); _fps.position = Vector2(8, 4); root.add_child(_fps)
 	_air = _line(17, UiKit.DIM); _air.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	pause.resumed.connect(set_paused.bind(false)); pause.menu_pressed.connect(_to_menu)
@@ -82,7 +84,7 @@ func bind_command(cv: CommandView) -> void:
 
 func show_mode(m: StringName) -> void:
 	mode = m
-	if m == &"menu": hq.close(); radio.clear(); end.visible = false; pause.visible = false; get_tree().paused = false
+	if m == &"menu": hq.close(); radio.clear(); end.visible = false; pause.visible = false; brief.visible = false; get_tree().paused = false
 	sidebar.visible = m == &"command"; units.visible = m == &"command"; soldier_hud.visible = m == &"soldier"
 	hq.dim = 0.7 if m == &"command" else 0.45
 	points.backing = 0.5 if m == &"command" else 0.0; points.queue_redraw()
@@ -97,7 +99,7 @@ func alert(t: String) -> void: _alert.text = t; _alert_left = 3.5; UiKit.sfx(&"a
 ## Short tip near the bottom of the screen, for example "Press Space to climb".
 func hint(t: String, time := 2.0) -> void: _hint.text = t; _hint_left = time
 
-func is_blocking() -> bool: return hq.is_open or pause.visible or end.visible
+func is_blocking() -> bool: return hq.is_open or pause.visible or end.visible or brief.visible
 
 func _update_block() -> void:
 	var b := is_blocking()
@@ -107,6 +109,9 @@ func _update_block() -> void:
 	if mode == &"soldier" and not b: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
+func show_brief(on: bool) -> void:
+	if mode == &"menu" or end.visible or pause.visible: return
+	brief.visible = on; get_tree().paused = on; _update_block()
 func set_paused(on: bool) -> void:
 	if mode == &"menu" or end.visible: return
 	pause.visible = on; get_tree().paused = on; _update_block()
@@ -119,7 +124,9 @@ func _on_over(winner: int, reason: String) -> void:
 
 func _input(e: InputEvent) -> void:
 	if mode == &"menu" or pause.visible or end.visible: return
-	if e.is_action_pressed(&"hq_menu"): hq.toggle(); get_viewport().set_input_as_handled()
+	if e.is_action_pressed(&"help") or brief.visible and e.is_action_pressed(&"pause"): show_brief(not brief.visible); get_viewport().set_input_as_handled()
+	elif brief.visible: return
+	elif e.is_action_pressed(&"hq_menu"): hq.toggle(); get_viewport().set_input_as_handled()
 	elif hq.is_open and (e.is_action_pressed(&"pause") or e.is_action_pressed(&"ui_cancel")): hq.close(); get_viewport().set_input_as_handled()
 
 func _unhandled_input(e: InputEvent) -> void:
