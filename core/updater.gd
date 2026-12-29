@@ -1,6 +1,7 @@
 class_name Updater
 extends Node
-## Keeps the game current. At startup it asks GitHub for the newest release; if that is newer it downloads it, checks it, swaps the game file and starts again.
+## Keeps the game current. At startup it looks for a newer BootsAndBrass-<version>-Windows.zip beside the game and in the project folder on Google Drive,
+## then asks GitHub for the newest release. Anything newer is checked, swapped in, and the game starts again.
 ## Windows lets a running program be renamed, so no helper program is needed: old file aside, new file in its place, restart.
 ## Everything that goes wrong (no internet, read-only folder, broken download) simply ends in starting the version that is there.
 signal state(text: String, part: float)          ## what to show; part 0..1, or below 0 when there is no bar
@@ -8,6 +9,7 @@ signal done                                      ## no update: carry on
 const FEED := "https://api.github.com/repos/skowerdc/WWII-Game-TBD/releases/latest"
 const HOME := "https://github.com/skowerdc/WWII-Game-TBD/releases/download/"
 const ASSET := {"Windows": ["Windows.zip", "BootsAndBrass.exe"], "Linux": ["Linux.zip", "BootsAndBrass.x86_64"]}
+const DRIVE := "/My Drive/WWII Game"            ## on whatever letter Google Drive uses
 const PATIENCE := 5.0                            ## seconds to wait for an answer before giving up
 var _http: HTTPRequest
 var _over := false
@@ -32,7 +34,17 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if not allowed(): _finish.call_deferred(); return
 	for f in [exe() + ".old", OS.get_user_data_dir().path_join("update.zip")]: if FileAccess.file_exists(f): DirAccess.remove_absolute(f)      # left over from the last update
+	if _in_folder(): _part = false; state.emit("Installing version %s" % _version, -1.0); _task = WorkerThreadPool.add_task(_unpack); return
 	_ask(FEED, _on_feed, PATIENCE)
+## A newer build waiting in a folder. The newest one wins.
+func _in_folder() -> bool:
+	var dirs := [exe().get_base_dir(), exe().get_base_dir().get_base_dir()]; var best: String = ProjectSettings.get_setting("application/config/version"); var at := ""
+	if OS.get_name() == "Windows": for c in "DEFGHIJKLMNOPQRSTUVWXYZ": var d := c + ":" + DRIVE; if DirAccess.dir_exists_absolute(d): dirs.append(d)
+	var rx := RegEx.create_from_string("^BootsAndBrass-(\\d+(?:\\.\\d+){1,2})-" + str(ASSET[OS.get_name()][0]).replace(".", "\\.") + "$")
+	for d in dirs:
+		for f in DirAccess.get_files_at(d): var m := rx.search(f); if m and newer(m.get_string(1), best): best = m.get_string(1); at = str(d).path_join(f)
+	if at == "" or not _can_write(): return false
+	_version = best; _file = at; _hash = ""; return true
 func _ask(url: String, cb: Callable, limit: float, to := "") -> void:
 	if _http: _http.queue_free()
 	_http = HTTPRequest.new(); _http.timeout = limit; _http.use_threads = true; _http.max_redirects = 6; if to: _http.download_file = to; _http.download_chunk_size = 1 << 18
@@ -69,14 +81,15 @@ func _on_file(res: int, code: int, _h: PackedStringArray, _b: PackedByteArray) -
 	if _over: return
 	if res != HTTPRequest.RESULT_SUCCESS or code != 200: _finish(); return
 	state.emit("Installing version %s" % _version, -1.0); _task = WorkerThreadPool.add_task(_unpack)
-## Runs beside the game. Only a file that is exactly what GitHub lists is unpacked.
+## Runs beside the game. A download must be exactly what GitHub lists; every file must be a real program of full size.
 func _unpack() -> void:
-	if FileAccess.get_sha256(_file) != _hash: _result = "the download is damaged"; return
+	if _hash and FileAccess.get_sha256(_file) != _hash: _result = "the download is damaged"; return
 	var z := ZIPReader.new(); if z.open(_file) != OK: _result = "cannot open the download"; return
 	var name_: String = ASSET[OS.get_name()][1]
 	if not name_ in z.get_files(): _result = "no game file inside"; z.close(); return
 	var data := z.read_file(name_); z.close(); var f := FileAccess.open(exe() + ".new", FileAccess.WRITE)
-	if data.size() < 1 << 20 or f == null or not f.store_buffer(data): _result = "cannot write the new file"; return
+	if data.size() < 1 << 20 or not data.slice(0, 2).get_string_from_ascii() in ["MZ", "\u007fE"]: _result = "that is not the game"; return
+	if f == null or not f.store_buffer(data): _result = "cannot write the new file"; return
 	f.close(); _result = "ok" if FileAccess.get_size(exe() + ".new") == data.size() else "the new file is incomplete"
 func _swap() -> void:
 	var e := exe(); DirAccess.remove_absolute(e + ".old") if FileAccess.file_exists(e + ".old") else OK

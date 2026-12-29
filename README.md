@@ -38,7 +38,7 @@ Keys, sensitivity (hip, aim, scope, command), graphics from Potato to Ultra, gor
 - 25 men a side. Difficulty now helps only the enemy, and there is a fourth level, Brutal.
 - All new sound from real recordings, a film score, and new jumping and climbing.
 - New main menu. The sky moves slowly.
-- The game updates itself at startup (switch in Settings, Picture). Esc while it downloads plays the version you have.
+- The game updates itself at startup: it looks in the `WWII Game` folder on Google Drive and beside the game for a newer zip, then on GitHub (switch in Settings, Picture). Esc while it downloads plays the version you have.
 
 ## New in 0.4
 - Start sequence: studio logo, comic cover, menu. Put a `poster.png` or `poster.jpg` next to the game file to use your own cover and loading screen.
