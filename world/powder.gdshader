@@ -12,5 +12,5 @@ void vertex() {
 void fragment() {
 	vec4 c = texture(tex, (clamp(UV, 0.01, 0.99) + cell) * 0.5, 1.5); float a = c.a * c.a * smoothstep(0.5, 0.18, length(UV - 0.5)) * (1.0 - exp(-thick * 3.2)) * 0.80 * smoothstep(0.8, 3.5, near);
 	if (level > 0) { float d = texture(depth_tex, SCREEN_UV).r; vec4 v = INV_PROJECTION_MATRIX * vec4(vec3(SCREEN_UV, d) * 2.0 - 1.0, 1.0); a *= smoothstep(0.0, 1.6, VERTEX.z - v.z / v.w); }
-	ALBEDO = 0.62 * (sky_light * 0.80 + sun_light * (0.25 + 0.55 * c.r * c.r)); ALPHA = a * (near > 45.0 ? 0.62 : 1.0);
+	vec3 L = 0.60 * (sky_light * 0.95 + sun_light * (0.16 + 0.42 * c.r * c.r)); ALBEDO = mix(vec3(dot(L, vec3(0.3, 0.59, 0.11))), L, 0.30); ALPHA = a * (near > 45.0 ? 0.62 : 1.0);
 }
